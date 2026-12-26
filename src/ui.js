@@ -17,7 +17,7 @@ import { cloud, guest } from './cloud.js';
 import { nameOf, rankOf } from './grudge.js';
 import { legendOf } from './relics.js';
 import { readCode, showCode } from './net.js';
-import { sign, hasGlyph } from './glyphs.js';
+import { sign, hasGlyph, carveAll } from './glyphs.js';
 
 let A;
 const pic = (it, c = 'pic') => `<img class="${c}" src="${itemIcon(it)}" alt="">`, slotPic = (s, cls) => pic({ slot: s, base: 0, rar: 0, cls }, 'pic inl');
@@ -672,7 +672,7 @@ function titleAct(a) {
 function fullscreen() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
 
 export function initUI(api) {
-  A = api;
+  A = api; carveAll(document.body);
   const hold = (el, on, off) => { el.addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); on(e); }); if (off) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, off); };
   const acts = $('actions');
   for (let i = 3; i >= 0; i--) { const b = document.createElement('button'); b.className = 'sk'; b.dataset.i = i; b.innerHTML = `<span></span><i id="cdv${i}"></i><em>${i + 1}</em>`; acts.prepend(b); }

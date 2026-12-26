@@ -77,6 +77,21 @@ const SIGNS = {
   shifter0: [RED, F(HEART), K('M23 22l18 17M41 22L23 39', 4)], shifter1: [FIRE, F(PAW, 'translate(8 1) scale(.92)'), L('M3 40h9M2 50h12M3 30h5', 3.4)], shifter2: [LEAF, F('M15 5h34c3 23-5 41-20 54C19 45 12 28 15 5z'), D('M31 17c5 8 8 11 8 16a8 8 0 0 1-16 0c0-5 3-8 8-16z')],
   rogue0: [GOLD, F(EYE), D(o(32, 32, 11)), F('M32 22c5 6 5 14 0 20-5-6-5-14 0-20z')], rogue1: [TEAL, L('M5 22h33a8 8 0 1 0-8-9M5 34h46a8 8 0 1 1-8 9M5 46h19a6 6 0 1 1-6 7', 4.8)], rogue2: [GOLD, F(o(33, 18, 14)), K(o(33, 18, 8.500), 2.6), F('M5 40c9-7 16-5 22-1h13c6 0 6 8 0 8H29h13l11-8c6-1 7 5 4 8L43 59H5z')],
   ninja0: [ICE, ...AIM], ninja1: [RED, F('M32 2l8 14v22H24V16zM13 38h38v7H13zM28 45h8v15h-8z'), K('M32 12v24', 2.4)], ninja2: [DUSK, F('M20 7h18v26l16 7c6 4 5 14 1 14H20z'), K('M20 45h34M29 14h9', 2.6), L('M15 12L3 8M14 23H3M15 34L4 39', 4)],
+  // the buttons and what the menus count
+  u_bag: [FIRE, F('M17 24c0-13 30-13 30 0 8 4 9 12 9 22 0 9-3 12-9 12H17c-6 0-9-3-9-12 0-10 1-18 9-22z'), L('M24 15c0-12 16-12 16 0', 4), K('M12 35h40M20 25v9M44 25v9M20 43h24v11H20z', 2.6), D('M29 32h6v7h-6z')],
+  u_star: [GOLD, F('M32 3c3 16 7 21 26 27-19 5-23 11-26 30-3-19-7-25-26-30C25 24 29 19 32 3z'), F('M53 4c1 6 2 8 8 9-6 2-7 4-8 10-1-6-2-8-8-10 6-1 7-3 8-9z')],
+  u_book: [BONE, F('M31 16C24 9 14 9 4 12v39c10-3 20-3 27 4zM33 16c7-7 17-7 27-4v39c-10-3-20-3-27 4z'), K('M10 21c6-1 10 0 15 3M10 30c6-1 10 0 15 3M10 39c6-1 10 0 15 3M54 21c-6-1-10 0-15 3M54 30c-6-1-10 0-15 3M54 39c-6-1-10 0-15 3', 2.4)],
+  u_home: [STEEL, F('M32 6l27 24-5 5-3-2v24H13V33l-3 2-5-5zM43 7h7v10l-7-6z'), D('M27 57V42c0-7 10-7 10 0v15z'), D(o(32, 28, 4))],
+  u_gear: [STEEL, ...turn(8, (r) => F('M27 14l2-11h6l2 11z', r)), F(o(32, 32, 20)), D(o(32, 32, 8.5))],
+  u_potion: [RED, F('M25 5h14v5h-3v13c10 3 16 10 16 19 0 10-8 16-20 16s-20-6-20-16c0-9 6-16 16-19V10h-3z'), K('M15 38c6-4 11 4 17 0s11 4 17 0', 2.6), D(os([25, 47, 2.6], [37, 50, 2]))],
+  u_boot: [TEAL, F('M20 7h20v24c4 6 18 6 18 17v7H18c2-16 3-30 2-48z'), K('M20 15h20M28 24h12M29 31h11M18 49h40', 2.6), L('M3 22h10M1 33h12M4 44h9', 3.6)],
+  u_swords: [STEEL, F('M7 5l10 1 32 33-7 7L9 15zM57 5L47 6 15 39l7 7 33-31z'), L('M38 52l14-14M12 38l14 14M48 48l9 9M16 48l-9 9', 5)],
+  u_coin: [GOLD, F(o(32, 32, 26)), K(o(32, 32, 19), 2.6), D('M32 19c6 5 7 9 7 14a7 7 0 0 1-14 0c0-5 1-9 7-14z')],
+  u_heart: [RED, F(HEART)], u_candle: [BONE, F('M22 28h20v30H22zM12 54h40v5H12z'), F('M32 3c5 7 7 10 7 14a7 7 0 0 1-14 0c0-4 2-7 7-14z'), K('M26 28v8M36 28v13', 2.6)],
+  u_hood: [DUSK, F('M32 5c15 0 23 10 23 25 0 17-9 28-23 28S9 47 9 30C9 15 17 5 32 5z'), D('M14 27c11-6 25-6 36 0l-2 10c-10 4-22 4-32 0z'), F('M20 30l9 3-7 2zM44 30l-9 3 7 2z')],
+  u_globe: [ICE, F(o(32, 32, 26)), K('M6 32h52M32 6c-14 14-14 38 0 52M32 6c14 14 14 38 0 52M11 19h42M11 45h42', 2.4)], u_cloud: [ICE, F('M18 50C5 50 3 34 15 31 15 14 38 11 42 26c14-4 22 8 17 17-2 5-6 7-11 7z')],
+  u_gift: [ROSE, F('M7 20h50v11H7zM11 34h42v24H11z'), F('M32 20C20 20 14 8 23 6c6 0 8 7 9 14 1-7 3-14 9-14 9 2 3 14-9 14z'), K('M32 20v38', 5)], u_box: [STEEL, F('M8 18h48v38H8zM14 7h36l6 9H8z'), K('M8 18h48M26 30h12', 3)],
+  u_scroll: [BONE, F('M14 8h36c7 0 7 9 0 9h-2v30c7 0 6 10 0 10H14c-7 0-7-10 0-10h2V17c-8 0-8-9-2-9z'), K('M23 23h18M23 31h18M23 39h12', 2.8)], u_key: [GOLD, L(o(20, 32, 11), 7), L('M32 32h27M50 32v10M58 32v8', 6)],
   // what else shows up beside them
   lock: ['#9a90a6', F('M12 29h40v28H12z'), L('M20 29v-8a12 12 0 0 1 24 0v8', 5.5), D(o(32, 41, 4.500) + 'M30 42h4v8h-4z')], shrine: [FIRE, F(FLAME), D(HOLE)], rest: [FIRE, F('M34 3c2 10 13 14 13 26a15 15 0 0 1-30 0c0-6 3-9 6-14 1 4 3 6 5 7-1-7 1-13 6-19z'), L('M8 56l48-10M8 46l48 10', 5.5)], carpet: [RED, F('M12 8h40v44l-7-5-6 6-7-6-7 6-6-6-7 5z'), D('M32 17l9 12-9 12-9-12z')], bone: [BONE, ...SKULL], spark: [GOLD, F('M32 4l7 21 21 7-21 7-7 21-7-21-21-7 21-7z')],
 };
@@ -91,5 +106,15 @@ export function glyph(id, dim = false) {
 }
 function mixed(c) { const v = parseInt(c.slice(1), 16), f = (n, k) => Math.round(((v >> n) & 255) * k); return `rgb(${f(16, 0.78)},${f(8, 0.52)},${f(0, 0.55)})`; }
 export const hasGlyph = (id) => Object.hasOwn(SIGNS, id), GLYPHS = Object.keys(SIGNS);
+/** What used to be an emoji. Texts keep them as short names for a sign; on the page they are carved like everything else. */
+const FOR = { '🎒': 'u_bag', '✨': 'u_star', '⭐': 'u_star', '🌟': 'u_star', '📖': 'u_book', '📕': 'u_book', '🏠': 'u_home', '⚙': 'u_gear', '🧪': 'u_potion', '👟': 'u_boot', '🥾': 'u_boot', '⚔': 'u_swords', '🪙': 'u_coin', '💰': 'u_coin', '❤': 'u_heart', '💚': 'u_heart', '💔': 'shifter0', '🛡': 'lid', '👊': 'flurry', '🐼': 'panda', '🦊': 'fox', '🎯': 'ninja0', '🥷': 'u_hood', '💀': 'buddy', '☠': 'buddy', '🕯': 'u_candle', '🔥': 'shrine', '🏮': 'shrine', '🌍': 'u_globe', '☁': 'u_cloud', '🎁': 'u_gift', '📦': 'u_box', '📜': 'u_scroll', '🗝': 'u_key', '🔓': 'u_key', '🔒': 'lock', '🔨': 'anvil' };
+const PICT = new RegExp('(' + Object.keys(FOR).join('|') + ')\\uFE0F?', 'gu');
+function carve(n) {
+  if (n.nodeType === 1) { if (/^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT)$/.test(n.tagName)) return; for (const q of [...n.childNodes]) carve(q); return; }
+  if (n.nodeType !== 3 || !n.parentNode) return; const parts = n.data.split(PICT); if (parts.length < 2) return; const f = document.createDocumentFragment();
+  parts.forEach((p, i) => { if (!(i % 2)) { if (p) f.append(p); return; } const im = new Image(); im.className = 'sign'; im.alt = p; im.draggable = false; im.src = glyph(FOR[p]); f.append(im); }); n.replaceWith(f);
+}
+/** Watches the page and swaps every emoji that has a sign. */
+export function carveAll(root) { if (typeof MutationObserver === 'undefined') return; carve(root); new MutationObserver((l) => { for (const m of l) if (m.type === 'characterData') carve(m.target); else m.addedNodes.forEach(carve); }).observe(root, { childList: true, subtree: true, characterData: true }); }
 /** The sign as a picture inside text. */
 export const sign = (id, cls = 'sign') => `<img class="${cls}" src="${glyph(id)}" alt="" draggable="false">`;
