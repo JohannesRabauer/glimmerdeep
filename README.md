@@ -22,6 +22,7 @@ PC, Tablet, Handy / phone · 🇩🇪 🇬🇧 · keine Werbung, keine Käufe / 
 |:---:|:---:|
 | <img src="docs/screenshots/mage.jpg" alt="The Storm Mage freezes a crowd while stars fall on it"><br>**Sturmmagierin / Storm Mage** | <img src="docs/screenshots/horde.jpg" alt="The Bonecaller with her skeletons and a bone colossus fighting ink horrors"><br>**Knochenruferin / Bonecaller** |
 | <img src="docs/screenshots/panda.jpg" alt="The Shapeshifter as a furious panda in the Blighted Fields"><br>**Gestaltwandler / Shapeshifter** | <img src="docs/screenshots/two-players.jpg" alt="Shadowrunner and Rogue fighting side by side on one screen"><br>**Zu zweit / Two players** |
+| <img src="docs/screenshots/watch.jpg" alt="The Iron Warden holds the circle of a lantern’s light among sunken bookshelves"><br>**Die Nachtwache / The Night Watch** | <img src="docs/screenshots/slips.jpg" alt="Three duty slips on a clipboard, each with a gift and a nuisance"><br>**Dienstzettel für den Abgrund / Duty slips for the Abyss** |
 | <img src="docs/screenshots/skills.jpg" alt="The skill screen with the runes of Starfall"><br>**Fähigkeiten und Runen / Skills and runes** | <img src="docs/screenshots/village.jpg" alt="The village of Lanternbrook at night"><br>**Laternenau / Lanternbrook** |
 
 ---
@@ -58,7 +59,9 @@ Jede Klasse lernt acht Fähigkeiten und nimmt vier davon mit. Jede Fähigkeit ha
 - 22 Nebenaufträge, zehn Vermisste, Kopfgelder, gemalte Zwischenszenen und ein Ende, das davon abhängt, wen du gerettet hast
 - Fünfundzwanzig verlorene Seiten, dazu Schlösser knacken, angeln und würfeln
 - Auf manchen Ebenen sind alle Lichter aus, auf anderen kommt das Dunkel hinter dir her. Und ab und zu rennt ein Dieb mit einem viel zu großen Sack vorbei
-- Nach dem Ende: der Abgrund, ein endloses Verlies
+- Die Nachtwache: eine Laterne, die nur brennt, solange jemand bei ihr bleibt. Das Dunkel schickt dazu, wen es hat
+- Wer dich umhaut, wird befördert. Er bekommt einen Namen, prahlt damit und hängt als Steckbrief am Dorfbrett, bis du ihn dir vornimmst (allein oder zu zweit am Bildschirm)
+- Nach dem Ende: der Abgrund, ein endloses Verlies. Vor jeder Ebene kannst du einen Dienstzettel unterschreiben, mit einem Geschenk und einem Haken
 
 **⚔️ Der Kampf**
 - Treffer mit Wucht: Der Boden bebt und reißt, Gegner taumeln, Leichen fliegen, Fackeln flackern im Wind
@@ -127,7 +130,9 @@ Every class learns eight skills and carries four of them. Every skill has four r
 - 22 side quests, ten missing people, bounties, painted cutscenes and an ending that depends on who you rescued
 - Twenty-five lost pages, plus lock picking, fishing and dice
 - On some floors all the lights are out, on others the Dark comes after you. And now and then a thief runs past with a sack that’s far too big for him
-- After the ending: the Abyss, an endless dungeon
+- The Night Watch: a lantern that only burns while somebody stays with it. The Dark sends everyone it has
+- Whoever knocks you out gets promoted. It’s given a name, brags about it and hangs on the village board as a wanted poster until you deal with it (alone or with two on one screen)
+- After the ending: the Abyss, an endless dungeon. Before every floor you can sign a duty slip that comes with a gift and a catch
 
 **⚔️ The fighting**
 - Blows with weight: the floor ripples and cracks, enemies stumble, corpses fly, torches gutter in the wind
@@ -188,7 +193,8 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `src/tree.js` | traits, and how a rune changes a skill |
 | `src/powers.js`, `src/oddities.js` | what the stranger skills do, and how they look |
 | `src/relics.js` | the legendary items and what they do |
-| `src/events.js` | dark floors, the chase, the thief and the guardians’ special moves |
+| `src/events.js` | dark floors, the chase, the night watch, the thief and the guardians’ special moves |
+| `src/grudge.js`, `src/slips.js` | monsters that make a career out of beating you; the duty slips of the Abyss |
 | `src/force.js` | how the world reacts to a blow: rippling floor, cracks, debris, wind |
 | `src/net.js` | the direct line between browsers, and how they find each other |
 | `src/sync.js` | playing online: what the host tells the guests, and checks on everything that comes in |

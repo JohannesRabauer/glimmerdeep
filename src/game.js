@@ -570,9 +570,9 @@ function text(x, y, str, color, big) {
   for (const o of G.texts) {
     if (o.t > 0.34 || Math.abs(o.x - x) + Math.abs(o.y - y) > 0.9) continue;
     if (num && o.sum && o.color === color && Math.abs(o.x - x) + Math.abs(o.y - y) < 0.35 && o.n < 8) { o.sum += Number(s); o.str = String(o.sum); o.n++; o.t = Math.min(o.t, 0.12); o.pop = 1; return; }
-    row = Math.max(row, (o.row || 0) + 1);
+    if (o.row !== 7) row = Math.max(row, (o.row || 0) + 1);
   }
-  G.texts.push({ x, y, str: s, color, big, t: 0, ox, sum: num ? Number(s) : 0, n: 1, row: row > 4 ? 0 : row });
+  G.texts.push({ x, y, str: s, color, big, t: 0, ox, sum: num ? Number(s) : 0, n: 1, row: big && /^[^\d+-]/.test(s) ? 7 : row > 4 ? 0 : row }); // words stand above all the numbers
 }
 function ring(x, y, r, color, dur = 0.35) { G.fx.push({ k: 'ring', x, y, r, color, t: 0, dur }); }
 let wave = (x, y, pow, r, sp = 11) => { if (G.settings.shake) G.waves.push({ x, y, t: 0, pow, r, sp }); };

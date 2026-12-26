@@ -579,8 +579,9 @@ export function drawTaleMark(c, t) { c = over(c); const y = -62 + Math.sin(t * 2
 export function drawProp(c, p, t, G) {
   switch (p.kind) {
     case 'lamp': { // a lantern on a post, cold until somebody comes
+      const v = G && G.event, lit = p.lit || (v && v.kind === 'vigil' && (v.on || v.lit));
       shadow(c, 10); P(c, [0, 0, 0, -46], null, INK, 6, false); P(c, [0, 0, 0, -46], null, '#4a4652', 3.4, false); P(c, [0, -46, 13, -46, 13, -40], null, INK, 5, false); P(c, [0, -46, 13, -46, 13, -40], null, '#4a4652', 2.6, false);
-      P(c, [8, -40, 18, -40, 20, -25, 6, -25], p.lit ? '#ffd080' : '#2a2c40', INK, 1.8); P(c, [6, -40, 13, -46, 20, -40], '#3a3642', INK, 1.4); if (p.lit) { E(c, 13, -31, 3.4, 5 + Math.sin(t * 12), '#fff2c0', null); glow(c, 13, -32, 34, '#ffb040', 0.7); } else glow(c, 13, -32, 12, '#6a7ad0', 0.25 + Math.sin(t * 3) * 0.1); break; }
+      P(c, [8, -40, 18, -40, 20, -25, 6, -25], lit ? '#ffd080' : '#2a2c40', INK, 1.8); P(c, [6, -40, 13, -46, 20, -40], '#3a3642', INK, 1.4); if (lit) { E(c, 13, -31, 3.4, 5 + Math.sin(t * 12), '#fff2c0', null); glow(c, 13, -32, 34, '#ffb040', 0.7); } else glow(c, 13, -32, 12, '#6a7ad0', 0.25 + Math.sin(t * 3) * 0.1); break; }
     case 'dummy': SHAPES.dummy(c, '#d8b868', t); break;
     case 'chest': PLACE.thing.chest(c, p.open); break;
     case 'page': {
