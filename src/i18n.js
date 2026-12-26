@@ -121,6 +121,8 @@ export const UI = {
   p_stairs: ['Hinabsteigen', 'Go down'], p_path: ['Dem Weg folgen', 'Follow the path'], p_door: ['Eintreten', 'Go inside'], p_up: ['Zurück auf Ebene {n}', 'Back to floor {n}'],
   p_portal: ['Zurück ins Dorf', 'Back to the village'],
   cocoa: ['Trotz ×{n}: Du schlägst härter zu und hältst mehr aus.', 'Defiance ×{n}: you hit harder and take less.'],
+  nem_new: ['Das war {s} ({m}), {r}. Das Dunkel merkt sich so etwas.', 'That was {s} ({m}), {r}. The Dark remembers such things.'],
+  nem_again: ['Schon wieder {s} ({m}). Das {n}. Mal. Dienstgrad: {r}.', '{s} ({m}) again. That makes {n} times. Rank: {r}.'],
   asleep: ['Du bist gefallen', 'You have fallen'],
   asleep_sub: ['Die Glut der Laterne lässt dich nicht liegen. Du stehst am Anfang der Ebene wieder auf.', "The lantern’s ember won’t leave you lying there. You’ll get up at the start of the floor."],
   wake: ['Aufstehen', 'Get up'], easier: ['Leichter weiterspielen: {s}', 'Carry on, but easier: {s}'], easier_d: ['Den Schwierigkeitsgrad kannst du jederzeit in den Einstellungen wieder ändern.', 'You can change the difficulty back at any time in the settings.'],

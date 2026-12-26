@@ -18,6 +18,7 @@ import { drawThing, drawOdd, drawLook, FLAT } from './oddities.js';
 import * as S from './sprites.js';
 import { lift, slab, crackLines, drawMark, drawSpike, drawForce } from './force.js';
 import { MADE_OF } from './clangour.js';
+import * as GR from './grudge.js';
 import { sfx as sound, audio, unlockAudio, setMusic, setVolume } from './audio.js';
 import * as STORY from './story.js';
 import { tr2 as tr, L2 as L, tr as plain, L as Lone, pick, setLang, getLang } from './i18n.js';
@@ -29,7 +30,7 @@ import { pack, sumOf, unpackBits } from './resume.js';
 
 const KEY = 'funkeltief-save-v1'; // the game's old name: renaming this would lose every saved hero
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at'];
+const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at', 'grudge'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
@@ -181,7 +182,7 @@ function migrate(h) {
     h.sv = 4;
   }
   if (h.sv === 4) { newSkills(h); for (const c in h.mates || {}) newSkills({ cls: c }, h.mates[c]); h.sv = 5; }
-  return h;
+  if (h.grudge) h.grudge = GR.cleanGrudge(h.grudge); return h;
 }
 /** Heroes from before the runes: the ranks stay with the slots, and the specialisation they had is now a rune. */
 function newSkills(h, r = h) {
@@ -210,7 +211,7 @@ function resume(at) {
   G.floor = f; G.lights = P.acts; loadMap(map, map.wild ? WILDS[a].pal : ACTS[a].pal); unpackBits(at.seen, G.explored);
   for (const q of at.foes) {
     const e = mkEnemy0(q.t, q.x, q.y, q.el, q.ch); if (ELITE_MODS[q.mod]) { e.mod = q.mod; if (e.mod === 'swift') e.speed *= 1.35; }
-    if (q.hp) e.hp = Math.max(1, Math.round(e.maxHp * q.hp)); if (q.wag) e.wag = 1; if (q.no) e.noLoot = true; if (q.k != null) e.kLast = q.k; G.enemies.push(e);
+    if (q.hp) e.hp = Math.max(1, Math.round(e.maxHp * q.hp)); if (q.wag) e.wag = 1; if (q.no) e.noLoot = true; if (q.nem && P.grudge) { e.nem = P.grudge; e.maxHp = q.mh || e.maxHp; e.hp = q.hp ? Math.max(1, Math.round(e.maxHp * q.hp)) : e.maxHp; } if (q.k != null) e.kLast = q.k; G.enemies.push(e);
   }
   G.props = at.props.map((p) => ({ ...p })); for (const { x, y, ...p } of at.loot) G.pickups.push({ ...p, x, y, tx: x, ty: y, z: 0, t: 0 });
   if (map.boss) { G.boss = mkBoss(map.boss.type, map.boss.x, map.boss.y); if (at.boss === 1) G.enemies.push(G.boss); else { G.boss.dead = true; G.boss.hp = 0; G.boss.x = at.boss.x; G.boss.y = at.boss.y; leaveLight(); } }
@@ -416,6 +417,10 @@ export function enterFloor(f, from) {
   if (map.exit) G.props.push({ kind: 'stairs', x: map.exit.x, y: map.exit.y, ...gate(map.exit) });
   if (map.up) G.props.push({ kind: 'up', x: map.up.x, y: map.up.y, home: (f - 1) % FLOORS_PER_ACT === 0, ...gate(map.up) });
   if (map.boss) { G.boss = mkBoss(map.boss.type, map.boss.x, map.boss.y); G.enemies.push(G.boss); }
+  const g = !solo() ? null : P.grudge; if (g && !map.boss && GR.turnsUp(g, f)) { // somebody has been waiting for this
+    const far = G.enemies.filter((e) => !e.def.prop && !e.champ && Math.hypot(e.x - map.start.x, e.y - map.start.y) > 11), o = far[Math.floor(Math.random() * far.length)];
+    if (o) { G.enemies.splice(G.enemies.indexOf(o), 1, GR.promote(mkEnemy(g.t, o.x, o.y, true), g, Object.keys(ELITE_MODS))); g.f = f; }
+  }
   fate.start(eventOf(f), !map.boss && f > 2 && (f === 5 && !P.flags.thief || rnd() < 0.16)); if (f === 5) P.flags.thief = 1;
   arrive(f); const ev = G.event; if (ev) { const k = 'ev_' + (ev.kind === 'chase' && f > CAMPAIGN_FLOORS ? 'walk' : ev.kind); announce(tr(k), tr(k + '_d')); }
 }
@@ -736,7 +741,7 @@ function hurt(tgt, dmg, src) {
   } else { tgt.hp -= dmg; tgt.flash = 1; }
 }
 function enemyShot(e, a, speed, dmg, color) {
-  G.shots.push({ el: e.def.el || (e.mod && ELITE_MODS[e.mod].el), x: e.x, y: e.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 0.17, dmg, side: 'e', life: 3.4, color: color || '#ff8a8a', vis: 'orb' });
+  G.shots.push({ el: e.def.el || (e.mod && ELITE_MODS[e.mod].el), x: e.x, y: e.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 0.17, dmg, side: 'e', life: 3.4, color: color || '#ff8a8a', vis: 'orb', from: e });
 }
 function melee(e, tgt, d, dt) {
   if (e.state === 'wind') {
@@ -830,7 +835,7 @@ function updateEnemy1(e, dt) {
       else faceTo(e, tgt.x - e.x, tgt.y - e.y);
       if (d < 7 && sees && e.cd <= 0) {
         cry(e, 'atk'); if (e.ai === 'shoot') { enemyShot(e, Math.atan2(tgt.y - e.y, tgt.x - e.x), 5, e.dmg, e.def.pcol); e.cd = 2.2 + rnd(); }
-        else { G.warns.push({ x: tgt.x, y: tgt.y, r: 1.2, t: 0, delay: 0.95, dmg: e.dmg }); e.cd = 3 + rnd(); }
+        else { G.warns.push({ x: tgt.x, y: tgt.y, r: 1.2, t: 0, delay: 0.95, dmg: e.dmg, from: e }); e.cd = 3 + rnd(); }
       }
       break;
     case 'charge':
@@ -861,7 +866,7 @@ let die = 7; const maybe = (p) => (die = (die * 16807) % 2147483647) / 214748364
 const cry = (e, act) => { if (!e.def.prop && !e.def.yard && !(e.hexT > 0)) sfx('v.' + throat(e) + '.' + act); };
 function wake(e) {
   if (e.boss) banter(true);
-  e.awake = true; cry(e, 'see');
+  e.awake = true; cry(e, 'see'); if (e.nem) { ui.toast('☠ ' + L(GR.nameOf(e.nem)) + ': „' + L(GR.greeting(e.nem)) + '“'); flash(e.x, e.y, 200, '#ff4a3a', 0.5); shake(0.2); }
   if (!e.boss) return;
   sfx('boss'); shake(0.5);
   if (storyBoss() && !P.flags['pre' + e.type]) { P.flags['pre' + e.type] = 1; film('pre' + actOfFloor(G.floor), BEFORE[e.type], () => sayAll(STORY.BOSS_PRE[e.type], undefined, true)); }
@@ -1003,6 +1008,7 @@ function kill(e) {
   if (P.kills === 500 || P.kills === 2000) ui.toast('💀 ' + tr('kills' + P.kills));
   const xp = (e.boss ? e.def.xp : e.def.xp * (e.champ ? 14 : e.elite ? 4 : 1)) * xpScale(G.floor) * mode().xp;
   if (e.def.split) for (let i = 0; i < 2; i++) { const k = mkEnemy(e.def.split, e.x + (rnd() - 0.5) * 0.6, e.y + (rnd() - 0.5) * 0.6); k.awake = true; if (canStand(k.x, k.y, 0.25)) G.enemies.push(k); }
+  if (e.nem) settled(e);
   if (!e.noLoot) loot(e);
   gainXp(e.noLoot ? xp * 0.4 : xp);
   if (e.boss) bossDown(e);
@@ -1083,7 +1089,7 @@ export function hurtPlayer(dmg, src) {
   if (B('mirror')) { const k = B('mirror'); sfx('shatter'); for (let i = 0; i < 9; i++) playerShot((i / 9) * TAU + rnd() * 0.3, { speed: 10, dmg: P.dmg * k, range: 4.5, vis: 'plate', color: '#dff4ff', size: 0.16, knock: 0.3, pierce: 1 }); }
   for (const b of P.buffs) { if (b.burst) { b.got = Math.min(P.maxHp, (b.got || 0) + dmg); dust(P.x, P.y, 0.5, 3); rumble(0.3); } if (b.shield) dmg *= b.shield; }
   dmg = Math.max(1, Math.round(relic.hurt(dmg)));
-  P.hp -= dmg; P.hurtT = 0.25;
+  P.hp -= dmg; P.hurtT = 0.25; const foe = src && (src.def ? src : src.from); if (foe) P.foe = foe;
   text(P.x, P.y, '-' + dmg, '#ff5a5a', false); shake(0.28); sfx('hurt'); if (P.hp > 0) groan(dmg > P.maxHp * 0.15 ? 'ouch' : 'ow');
   const el = src && (src.el || (src.mod && ELITE_MODS[src.mod].el) || (src.def && src.def.el));
   if (el === 'burn') { P.burnT = 3; P.burnD = dmg * 0.1; } else if (el === 'poison') { P.poisT = 5; P.poisD = dmg * 0.07; } else if (el === 'chill') P.chillT = 2.5;
@@ -1097,7 +1103,7 @@ export function hurtPlayer(dmg, src) {
       P.hp = 0; P.dead = true; P.downT = 20; P.rev = 0; P.buffs = []; P.dash = P.leap = P.whirl = null; sfx('sleep'); groan('dead'); shake(0.5); gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
       if (net.host) tell('💔 ' + tr('net_down', { p: called(P) })); else ui.toast('💔 ' + tr('p2_down')); return;
     }
-    P.hp = 0; P.dead = true; sfx('sleep'); groan('dead'); shake(0.8); G.freeze = 0.2; gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
+    P.hp = 0; P.dead = true; sfx('sleep'); groan('dead'); shake(0.8); G.freeze = 0.2; gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true); const won = remember(P.foe); P.foe = null;
     ui.asleep(() => {
       for (const h of heroes()) { h.dead = false; h.downT = 0; h.hp = h.maxHp; h.res = h.maxRes; h.x = G.map.start.x; h.y = G.map.start.y; h.buffs = []; h.dash = h.leap = h.whirl = h.order = null; h.burnT = h.poisT = h.chillT = 0; }
       gather();
@@ -1105,11 +1111,24 @@ export function hurtPlayer(dmg, src) {
       // defiance: every death on the same floor makes the hero a bit stronger, so nobody gets stuck
       for (const h of heroes()) h.cocoa = Math.min(6, (h.cocoa || 0) + 1); tell('🔥 ' + tr('cocoa', { n: P.cocoa })); flash(P.x, P.y, 260, '#ff8a3a', 0.8);
       if (G.boss && !G.boss.dead) { G.boss.hp = G.boss.maxHp; settle(G.boss); G.boss.x = G.map.boss.x; G.boss.y = G.map.boss.y; }
-      for (const e of G.enemies) if (!e.boss && !e.def.prop) settle(e, true);
+      if (won) won(); for (const e of G.enemies) if (!e.boss && !e.def.prop) settle(e, true);
       fate.fell(); G.ink = 0; if (G.boss) { G.boss.move = null; G.boss.shell = 0; G.boss.mvN = 0; } G.enemies = G.enemies.filter((e) => e.type !== 'sporecap' && e.type !== 'inkcopy');
       G.zones = []; P.moveTo = null; mouse.l = mouse.r = false; input.atk = false;
-    }, P.cocoa || 0);
+    }, P.cocoa || 0, won && lead.grudge);
   }
+}
+const solo = () => !net.host && !net.guest;
+/** The Dark remembers who brought a hero down. The promotion itself comes when the hero gets up again. One at a time: whoever has a name keeps the job until somebody deeper down does better. */
+function remember(e) {
+  if (!e || !solo() || e.boss || !e.def || e.def.prop || e.def.yard || !G.floor || G.yard || e.type === 'inkcopy' || e.type === 'sporecap') return null;
+  const old = lead.grudge; if (old && !e.nem && G.enemies.some((o) => o.nem && !o.dead)) return null;
+  if (e.nem) { e.nem.n++; e.nem.f = G.floor; return () => { e.maxHp = Math.round(e.maxHp * 1.12); e.hp = e.maxHp; save(); }; }
+  const g = (lead.grudge = GR.newGrudge(e.type, G.floor)); return () => { if (!e.dead && G.enemies.includes(e)) GR.promote(e, g, Object.keys(ELITE_MODS)); save(); };
+}
+/** The bill is paid: it leaves behind what it had been saving up. */
+function settled(e) {
+  const g = e.nem; if (lead.grudge === g) lead.grudge = null; ui.toast('☠ ' + L(GR.nameOf(g)) + ': „' + L(GR.lastWords()) + '“'); sfx('win'); flash(e.x, e.y, 300, '#ffd84d', 0.6); ring(e.x, e.y, 3, '#ffd84d', 0.5);
+  dropItem(e.x, e.y, { minRar: Math.min(3, 1 + g.n), luck: 0.5 }); dropGold(e.x, e.y, 5 + 2 * Math.min(5, g.n));
 }
 function nearestEnemy(range) {
   let best = null, bd = range, pot = null, pd = 2.6;
@@ -2469,9 +2488,11 @@ function drawEnemy(c, e) {
   if (e.sleepT > 0) { c.font = '700 13px "Trebuchet MS",sans-serif'; c.textAlign = 'center'; c.fillStyle = '#b8c8ff'; for (let i = 0; i < 3; i++) { const q = (G.t * 0.6 + i / 3) % 1; c.globalAlpha = 1 - q; c.fillText('z', 8 + q * 10, top + 6 - q * 22); } c.globalAlpha = 1; }
   if (e.weakT > 0) { c.font = '700 11px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#b8a8e8'; c.fillText('▼', -13 * sc, top + 8); }
   if (!e.boss && !d.prop && e.hp < e.maxHp) hpBar(c, top, e.hp / e.maxHp, e.champ ? 56 : e.elite ? 40 : 28, e.elite ? '#ffd84d' : '#ff6b7a');
-  if (e.elite && e.awake) { c.font = (e.champ ? '700 12px' : '700 10px') + ' "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = INK; const nm = (e.champ ? '☠ ' : '') + (mod ? mod.icon + ' ' : '') + Lone(d.name); c.strokeText(nm, 0, top - 6); c.fillStyle = mod ? mod.col : '#ffb84d'; c.fillText(nm, 0, top - 6); }
+  if (e.elite && e.awake) { c.font = (e.champ ? '700 12px' : '700 10px') + ' "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = INK; const nm = (e.champ ? '☠ ' : '') + (mod ? mod.icon + ' ' : '') + (e.nem ? '☠ ' + Lone(GR.nameOf(e.nem)) : Lone(d.name)); if (e.nem) { c.font = '700 13px "Trebuchet MS","Segoe UI",sans-serif'; medals(c, top - 21, e.nem.n); } c.strokeText(nm, 0, top - 6); c.fillStyle = mod ? mod.col : '#ffb84d'; c.fillText(nm, 0, top - 6); }
   if (e.curseT > 0) { c.font = '700 11px sans-serif'; c.textAlign = 'center'; c.fillStyle = EL.curse; c.fillText('☠', 12 * sc, top + 8); }
 }
+/** One little star for every hero it has on its conscience. It is always the same hero. */
+function medals(c, y, n) { n = Math.min(5, n); for (let i = 0; i < n; i++) S.drawStar(c, (i - (n - 1) / 2) * 11, y, 5, '#ffd84d', INK, 5); }
 function drawMinion(c, m) {
   if (m.ally) {
     const f = m.f, down = m.downT > 0;

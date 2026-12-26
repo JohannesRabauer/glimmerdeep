@@ -20,7 +20,7 @@ export function pack(G, hero) {
     f: G.floor, seed: m.seed, sum: sumOf(m), x: r2(hero.x), y: r2(hero.y), hp: hero.dead ? 0 : r2(hero.hp / hero.maxHp), cocoa: hero.cocoa || 0, seen: packBits(G.explored),
     foes: G.enemies.filter((e) => !e.dead && e.hp > 0 && !e.boss && !BRIEF.includes(e.type)).map((e) => {
       const o = { t: e.type, x: r2(e.hx0 ?? e.x), y: r2(e.hy0 ?? e.y) }, hp = r2(e.hp / e.maxHp); if (hp < 1) o.hp = Math.max(0.01, hp);
-      if (e.elite) o.el = 1; if (e.champ) o.ch = 1; if (e.mod) o.mod = e.mod; if (e.wag) o.wag = 1; if (e.noLoot) o.no = 1; if (e.kLast != null) o.k = e.kLast; return o;
+      if (e.elite) o.el = 1; if (e.champ) o.ch = 1; if (e.mod) o.mod = e.mod; if (e.wag) o.wag = 1; if (e.noLoot) o.no = 1; if (e.nem) { o.nem = 1; o.mh = e.maxHp; } if (e.kLast != null) o.k = e.kLast; return o;
     }),
     props: G.props.filter((p) => !p.gone).map(flat),
     loot: G.pickups.filter((p) => !p.got).map((p) => { const o = { kind: p.kind, x: r2(p.tx), y: r2(p.ty) }; if (p.val != null) o.val = p.val; if (p.item) o.item = p.item; return o; }),

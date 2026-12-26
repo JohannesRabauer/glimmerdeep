@@ -1,5 +1,5 @@
 // Glimmerdeep – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
-import { deepOf, FLOORS_PER_ACT as FPA, MODES, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, temperPrice, orderPrice, xpNeed } from './data.js';
+import { ENEMIES, deepOf, FLOORS_PER_ACT as FPA, MODES, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, temperPrice, orderPrice, xpNeed } from './data.js';
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';
 import { drawPortrait, itemIcon } from './sprites.js';
@@ -14,6 +14,7 @@ import { paintScene } from './scenes.js';
 import { REEL, stay } from './films.js';
 import { BTN, BTN_NAME } from './pads.js';
 import { cloud, guest } from './cloud.js';
+import { nameOf, rankOf } from './grudge.js';
 import { legendOf } from './relics.js';
 import { readCode, showCode } from './net.js';
 import { sign, hasGlyph } from './glyphs.js';
@@ -59,8 +60,8 @@ export const ui = {
   cut() { if (st && st.pages[st.i].film && !st.own) endStory(); else queue = queue.filter((q) => !q.film); },
   /** Everything new comes up out of the dark. */
   fade() { const f = $('fade'); f.classList.remove('run'); void f.offsetWidth; f.classList.add('run'); },
-  asleep(cb, falls = 0) { // whoever falls for the third time on one floor is offered an easier level
-    const easy = falls >= 2 && A.diffNow() > 0 ? MODES[A.diffNow() - 1] : null; opener = null; sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button>${easy ? `<p><button class="btn small" data-act="easier">${tr('easier', { s: easy.icon + ' ' + L(easy.name) })}</button></p><p class="quip">${tr('easier_d')}</p>` : ''}</div>`; },
+  asleep(cb, falls = 0, by = null) { // whoever falls for the third time on one floor is offered an easier level
+    const easy = falls >= 2 && A.diffNow() > 0 ? MODES[A.diffNow() - 1] : null; opener = null; sleeping = cb; $('sleep').hidden = false; $('sleep').innerHTML = `<div class="card small center"><div class="big">💀</div><h2>${tr('asleep')}</h2><p class="quip">${by ? tr(by.n > 1 ? 'nem_again' : 'nem_new', { s: `<b>${L(nameOf(by))}</b>`, m: L(ENEMIES[by.t].name), r: L(rankOf(by)), n: by.n }) : tr('dq' + Math.floor(Math.random() * 8))}</p><p>${tr('asleep_sub')}</p><button class="btn go" data-act="wake">${tr('wake')}</button>${easy ? `<p><button class="btn small" data-act="easier">${tr('easier', { s: easy.icon + ' ' + L(easy.name) })}</button></p><p class="quip">${tr('easier_d')}</p>` : ''}</div>`; },
   /** Somebody else has got everybody up. */
   awake() { sleeping = null; $('sleep').hidden = true; },
   /** What a guest has bought has arrived. */
