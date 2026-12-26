@@ -106,10 +106,10 @@ export function shadow(c, r) { if (stage.on && c === stage.on.stand) return; E(c
 // ---------------------------------------------------------------- tiles
 function cv(w, h) { const k = document.createElement('canvas'); k.width = w; k.height = h; return k; }
 /** A wall torch; side -1 hangs on the left face, 1 on the right face of a wall block. */
-export function drawTorch(c, side, t) {
+export function drawTorch(c, side, t, fire = '#ff9a3a') {
   c.save(); c.translate(side * 16, -14);
   P(c, [0, 0, side * 3, -8], null, INK, 4, false); P(c, [0, 0, side * 3, -8], null, '#5a4a3a', 2, false);
-  flame(c, side * 3, -9, 1, '#ff9a3a', t); glow(c, side * 3, -14, 16, '#ffb060', 0.55);
+  flame(c, side * 3, -9, 1, fire, t); glow(c, side * 3, -14, 16, fire === '#ff9a3a' ? '#ffb060' : fire, 0.55);
   c.restore();
 }
 

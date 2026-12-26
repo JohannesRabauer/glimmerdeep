@@ -17,7 +17,9 @@ export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow,
     if (!free) E(c, 0, 1, 15 * s, 7 * s, 'rgba(0,0,0,0.3)', null); c.save(); c.scale(s, s); const lw = Math.min(2, 1.1 / s + 0.4);
     const leaf = (pts, col) => { for (const [x, y, r] of pts) E(c, x, y, r, r * 0.8, col, INK, lw * 1.9); for (const [x, y, r] of pts) E(c, x, y, r - 0.4, r * 0.8 - 0.4, col, null); };
     const tuft = (x, y, r, col) => { c.beginPath(); c.arc(x, y, r, 3.5, 5.5); c.strokeStyle = col; c.lineWidth = 1.3; c.stroke(); };
-    if (kind === 'tree') {
+    if (kind === 'dead') { // lost its leaves, kept its temper
+      P(c, [-6, 1, -3, -5, -3.4, -18, -13, -30, -15, -40, -11.6, -31, -6, -27, -7, -38, -3.4, -27, -0.6, -24, 1, -45, 3.4, -46, 3, -27, 10, -34, 11, -43, 13, -33, 17, -36, 12, -29, 4, -17, 4, -5, 8, 1, 2, -1], '#4a3c34', INK, 1.6); line(c, [-1, -4, 0, -20], '#2c211b', 1.2); line(c, [2.4, -8, 2, -18], '#6a584c', 1); E(c, -1, -13, 1.8, 2.6, '#1a1210', null);
+    } else if (kind === 'tree') {
       if (s < 1) { leaf([[-9, -7, 9], [8, -8, 9.4], [-1, -14, 10]], '#2c4a30'); E(c, 0, -4, 15, 5, '#223a27', null); for (const [x, y] of [[-10, -9], [-2, -17], [8, -11], [2, -9]]) tuft(x, y, 3.6, '#4c7048'); for (const [x, y] of [[-6, -7], [5, -13]]) E(c, x, y, 1.6, 1.6, '#a83a3a', INK, 0.8); }
       else {
         P(c, [-6, 1, -3, -5, -3, -16, -11, -27, -8, -28, -1, -21, 0, -30, 3, -30, 3, -20, 10, -28, 12, -26, 4, -14, 4, -5, 8, 1, 2, -1], '#3a2c22', INK, 1.6); line(c, [-1, -4, 0, -14], '#241a14', 1.1);
@@ -147,8 +149,13 @@ export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow,
       const g1 = grim(pal.f1, 0.85, 0.82), g2 = grim(pal.f2, 0.85, 0.82), ground = shade(g1, 0.8);
       // at: [x, y, size] of everything that stands on the tile, from back to front; one small thing gets no ground of its own, because you can walk over it
       const nat = (h, at, bare) => { const k = cv(66, 34 + h), c = k.getContext('2d'); if (!bare && !free) P(c, [33, h, 66, h + 17, 33, h + 34, 0, h + 17], ground, ground, 1); c.translate(33, h + 17); for (const [x, y, s] of at) { c.save(); c.translate(x, y); plant(c, nature, s, free); c.restore(); } return k; };
+      const tint = (k, col) => { const q = cv(k.width, k.height), c = q.getContext('2d'); c.drawImage(k, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = col; c.fillRect(0, 0, k.width, nature === 'tree' ? WH - 4 : k.height); return q; };
+      // nobody planted these: the same thing in several shapes and shades. The last one is the odd one out and stays rare
+      const lone = (kind, list) => { const k = cv(66, 34 + WH), c = k.getContext('2d'); c.translate(33, WH + 17); for (const [x, y, s] of list) { c.save(); c.translate(x, y); plant(c, kind, s, true); c.restore(); } return k; }, one = lone(nature, [[0, 0, 1]]);
+      const pair = lone(nature, nature === 'tree' ? [[-13, -3, 0.62], [13, -1, 0.7], [0, 5, 0.86]] : [[-11, -5, 0.6], [12, -2, 0.72], [-3, 5, 0.84]]), hue = { tree: ['rgba(20,40,60,0.26)', 'rgba(186,108,30,0.3)', 'rgba(150,170,60,0.22)'], shroom: ['rgba(30,50,130,0.34)', 'rgba(220,70,60,0.3)', 'rgba(60,170,150,0.26)'], rock: ['rgba(30,30,70,0.26)', 'rgba(150,100,70,0.22)', 'rgba(200,210,230,0.14)'], pillar: ['rgba(20,40,50,0.3)', 'rgba(70,120,80,0.24)', 'rgba(210,215,230,0.14)'], pine: ['rgba(20,30,60,0.26)', 'rgba(90,110,70,0.2)', 'rgba(235,245,255,0.2)'] }[nature];
+      const many = [one, tint(one, hue[0]), tint(one, hue[1]), tint(one, hue[2]), pair, tint(pair, hue[0]), nature === 'tree' || nature === 'pine' ? lone('dead', [[0, 0, 1]]) : lone(nature, [[-14, 2, 0.5], [4, -4, 0.66], [13, 5, 0.42]])], ground2 = free ? null : nat(WH, []);
       const skirt = [[-17, 1, 0.34], [17, 1, 0.32]], front = [[-8, 8, 0.36], [9, 9, 0.3]], wall = nat(WH, [[0, 0, 1]]);
-      return { floor: softFloor(nature, g1, g2), wall, walls: [wall], big: nat(WH, [...skirt, [0, 0, 1], ...front]), low: nat(LOW, [[1, -6, 0.42], [-16, 0, 0.44], [16, 0, 0.4], [-7, 6, 0.46], [9, 7, 0.38]]), sprout: nat(LOW, [[0, 0, 0.5]], true) };
+      return { floor: softFloor(nature, g1, g2), wall, many, ground: ground2, walls: [wall], big: nat(WH, [...skirt, [0, 0, 1], ...front]), low: nat(LOW, [[1, -6, 0.42], [-16, 0, 0.44], [16, 0, 0.4], [-7, 6, 0.46], [9, 7, 0.38]]), sprout: nat(LOW, [[0, 0, 0.5]], true) };
     }
     const wt = grim(pal.wt, 0.5, 0.6), wl = grim(pal.wl, 0.5, 0.55), wr = grim(pal.wr, 0.5, 0.5), kind = pal.kind || 'cellar', walls = [0, 1, 2].map((v) => block(kind, WH, wt, wl, wr, v));
     return { floor: kind === 'hedge' ? softFloor('tree', grim(pal.f1, 0.62, 0.66), grim(pal.f2, 0.62, 0.64)) : hardFloor(kind, grim(pal.f1), grim(pal.f2, 0.55, 0.56), grim(pal.deco, 0.6, 0.5)), wall: walls[0], walls, low: block(kind, LOW, wt, wl, wr) };

@@ -4,6 +4,7 @@ import { G } from './game.js';
 import * as S from './sprites.js';
 import { stage } from './sprites.js';
 import * as GLSL from './shaders.js';
+import { deepOf } from './data.js';
 import { weatherSound, thunder } from './audio.js';
 const { PX, HT, NL } = GLSL, HS = 256;
 
@@ -35,7 +36,7 @@ const LANDS = [['dusk', 'storm', 'fog'], ['spores', 'drizzle'], ['dust', 'clear'
 const TOWNS = [['rain', 'dusk', 'clear', 'fog'], ['clear', 'snow', 'dust', 'drizzle']];
 const now = {}; let place = null, spell = 0, order = 0, fixed = null;
 /** Which weather a place has right now. The two stretches of a land start with different skies, and after a few minutes the next front comes in. */
-function skyOf(m) { const act = Math.floor((Math.max(1, G.floor || 1) - 1) / 9) % 5; if (fixed && (m.wild || m.town)) return SKIES[fixed]; if (m.yard) return SKIES.dusk; const l = m.town ? TOWNS[m.which || 0] : m.wild ? LANDS[act] : null; return l ? SKIES[l[(order + (m.wild ? (G.floor - 1) % 9 : 0)) % l.length]] : HALLS[act]; }
+function skyOf(m) { const act = Math.floor((Math.max(1, G.floor || 1) - 1) / 9) % 5; if (fixed && (m.wild || m.town)) return SKIES[fixed]; if (m.yard) return SKIES.dusk; const l = m.town ? TOWNS[m.which || 0] : m.wild ? LANDS[act] : null; const r = l ? SKIES[l[(order + (m.wild ? (G.floor - 1) % 9 : 0)) % l.length]] : HALLS[act], deep = !m.town && deepOf(G.floor || 1); return deep ? { ...r, ...deep.air, ...(m.wild ? { sun: 0.3, sunc: deep.air.motec } : {}) } : r; }
 let airT = 0;
 function weather(m, dt) {
   if ((airT -= dt) < 0) { airT = 0.4; const out = m.wild || m.town || m.yard; weatherSound({ rain: now.rain || 0, wind: out && now.wind ? Math.min(1, Math.hypot(...now.wind) * 1.7 + (now.storm || 0) * 0.3) : 0, drip: now.drip || 0, fire: (now.ember || 0) * 0.6 + (m.town ? 0.25 : 0), room: out ? 0.05 : 0.26 }); }

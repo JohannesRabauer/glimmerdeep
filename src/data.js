@@ -53,6 +53,14 @@ export const WAYS = [
   { town: 0, x: 23.1, y: 10, ax: 'y', icon: '⚓', name: { de: 'Landungssteg', en: 'Landing Stage' }, to: { de: 'Zum Landungssteg', en: 'To the landing stage' } },
   { town: 1, x: 14, y: 0.9, ax: 'x', icon: '🏔️', name: { de: 'Passweg', en: 'Pass Road' }, to: { de: 'Zum Passweg', en: 'To the pass road' } },
 ];
+/** Below the campaign the Dark stops borrowing other people's cellars and does its own decorating. Floors take turns. fire: what burns in the torches, air: see SKIES in look.js. */
+export const DEEPS = [
+  { name: { de: 'Schwelende Tiefe', en: 'The Smoulder' }, fire: '#ff5a34', light: '#ff4a28', air: { amb: 1.35, ambc: [1.2, 0.5, 0.5], ember: 1, mote: 0.5, motec: [1.4, 0.45, 0.2], fog: 0.9, warm: 0.5, cool: 0 } },
+  { name: { de: 'Wo es zurückschaut', en: 'Where It Looks Back' }, fire: '#c07aff', light: '#a058ff', air: { amb: 1.6, ambc: [0.85, 0.5, 1.4], mote: 1.4, motec: [1, 0.45, 1.6], fog: 1.3, wet: 0.7, cool: 0.4 } },
+  { name: { de: 'Ertrunkenes Licht', en: 'Drowned Light' }, fire: '#5ae8ff', light: '#38c0f0', air: { amb: 1.6, ambc: [0.36, 0.9, 1.25], drip: 1, wet: 1, mote: 0.7, motec: [0.3, 1.1, 1.4], fog: 0.8, cool: 0.8 } },
+  { name: { de: 'Das grüne Schweigen', en: 'The Green Hush' }, fire: '#9aff5a', light: '#6ae040', air: { amb: 1.5, ambc: [0.62, 1.05, 0.5], mote: 1.2, motec: [0.7, 1.4, 0.3], fog: 1.7, wet: 0.45, cool: 0 } },
+];
+export const deepOf = (f) => (f > CAMPAIGN_FLOORS ? DEEPS[(f - CAMPAIGN_FLOORS - 1) % DEEPS.length] : null);
 export const zoneName = (f) => (isWild(f) ? WILDS[actOfFloor(f)] : ACTS[actOfFloor(f)]).name;
 export const actOfFloor = (f) => Math.floor((f - 1) / FLOORS_PER_ACT) % ACTS.length;
 export const isBossFloor = (f) => f % FLOORS_PER_ACT === 0;
