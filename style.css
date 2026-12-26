@@ -123,7 +123,7 @@ body.touch #actions em { display: none; }
 #toast.show { opacity: 1; }
 #banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; color: #f3e6cf; opacity: 0; text-shadow: 0 3px 0 var(--ink), 0 0 26px rgba(230, 130, 40, 0.7), 0 0 60px rgba(0, 0, 0, 0.9); }
 #banner b { display: block; font-size: clamp(28px, 7vw, 56px); text-transform: uppercase; letter-spacing: 0.14em; }
-#banner span { display: inline-block; font-size: clamp(14px, 3.2vw, 20px); font-weight: 600; color: var(--gold); letter-spacing: 0.2em; text-transform: uppercase; border-top: 1px solid rgba(224, 168, 62, 0.6); padding-top: 6px; margin-top: 4px; }
+#banner span { display: inline-block; font-size: clamp(14px, 3.2vw, 20px); font-weight: 600; color: var(--gold); letter-spacing: 0.2em; text-transform: uppercase; border-top: 1px solid rgba(224, 168, 62, 0.6); padding-top: 6px; margin-top: 4px; max-width: min(92vw, 880px); box-sizing: border-box; text-wrap: balance; }
 #banner.run { animation: banner 3.4s ease-out forwards; }
 @keyframes banner { 0% { opacity: 0; letter-spacing: 0.3em; } 14% { opacity: 1; letter-spacing: 0; } 78% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -364,6 +364,7 @@ body.pad .padsel, body.keys .padsel { outline: 3px solid #ffe9a0; outline-offset
 .slips { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 14px 0; } .slip { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 16px 12px 14px; font: inherit; font-size: 14px; line-height: 1.35; color: #3a2a1c; background: linear-gradient(170deg, #f1e4c2, #d9c497); border: 1px solid var(--ink); border-radius: 3px; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 0 26px rgba(120, 80, 30, 0.28); cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; }
 .slip:nth-child(1) { transform: rotate(-1.2deg); } .slip:nth-child(3) { transform: rotate(1deg); } .slip:hover, .slip.padsel { transform: translateY(-4px) rotate(0); box-shadow: 0 0 0 2px #f0c060, 0 12px 22px rgba(0, 0, 0, 0.6); }
 .slip .sign { width: 52px; height: 52px; padding: 6px; border-radius: 50%; background: #241a2c; box-sizing: content-box; } .slip b { font: 700 17px/1.2 Georgia, serif; } .slip .up { color: #2f6a2c; font-weight: 700; } .slip .up::before { content: '+ '; } .slip .dn { color: #96271f; font-weight: 700; } .slip .dn::before { content: '– '; }
+@media (max-width: 560px) { .slips { gap: 10px; margin: 10px 0; } .slip { display: grid; grid-template-columns: 58px 1fr; column-gap: 12px; row-gap: 2px; text-align: left; justify-items: start; padding: 10px 12px; } .slip .sign { grid-row: 1 / 4; width: 44px; height: 44px; align-self: center; } }
 /* the carved signs of the skills (src/glyphs.js) */
 .sign { width: 1.35em; height: 1.35em; vertical-align: -0.32em; pointer-events: none; user-select: none; } .ring .sign, .glass .sign, .stone .sign { width: 1.62em; height: 1.62em; vertical-align: 0; } #actions .sk .sign, .ps .sign { display: block; width: 100%; height: 100%; }
 #menu .sign, #bMenu .sign, #bBag .sign, #bSkills .sign, #bBook .sign, #bHome .sign { width: 1.5em; height: 1.5em; vertical-align: middle; } #bPot .sign, #bDodge .sign, #bAtk .sign { width: 1.4em; height: 1.4em; vertical-align: middle; } .big .sign { width: 1.6em; height: 1.6em; }

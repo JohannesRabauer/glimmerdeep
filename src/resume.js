@@ -25,6 +25,7 @@ export function pack(G, hero) {
     props: G.props.filter((p) => !p.gone).map(flat),
     loot: G.pickups.filter((p) => !p.got).map((p) => { const o = { kind: p.kind, x: r2(p.tx), y: r2(p.ty) }; if (p.val != null) o.val = p.val; if (p.item) o.item = p.item; return o; }),
     boss: b ? (b.dead ? { x: r2(b.x), y: r2(b.y) } : 1) : 0,
+    vigil: G.event && G.event.kind === 'vigil' ? 1 + (G.event.lit || 0) : 0,
     dark: G.event && G.event.kind === 'dark' ? { n: G.event.n, lit: G.event.lit || 0 } : 0,
   };
 }

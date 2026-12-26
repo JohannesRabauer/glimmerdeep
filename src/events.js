@@ -1,8 +1,11 @@
 // Glimmerdeep – what makes a floor different from the last one, and the one move every guardian keeps for later.
-// game.js hands in its tools (K). G.event = { kind: 'dark' | 'chase', … } while something is going on.
+// game.js hands in its tools (K). G.event = { kind: 'dark' | 'chase' | 'vigil', … } while something is going on.
 export function events(K) {
   const { G, rnd, TAU, dist, walk, canStand, los, nav, fieldTo, clearSpot, mkEnemy, enemyShot, hurtPlayer, heroes, as, ring, burst, flash, shake, sfx, text, dust, fxp, heal, drop, dropGold, dropItem, tr, toast, banner, S } = K;
   const LAMPS = 5;
+  /** A vigil: so many seconds inside the light, counted in twentieths (what the others online get to see), and how far the light reaches. */
+  const VIGIL = 26, PARTS = 20, REACH = 3.6;
+  const watched = () => G.props.find((p) => p.kind === 'lamp');
   /** Where the rooms are, the ones far from the start first. */
   const rooms = () => { const s = G.map.start; return G.map.rooms.filter((r) => Math.hypot(r.cx - s.x, r.cy - s.y) > 6 && walk(r.cx, r.cy)).sort((a, b) => Math.hypot(b.cx - s.x, b.cy - s.y) - Math.hypot(a.cx - s.x, a.cy - s.y)); };
   const front = (x, y) => { const v = G.event, d = v.D[Math.floor(y) * G.map.w + Math.floor(x)]; return d < 0 ? 99 : d - v.at; };
@@ -14,6 +17,8 @@ export function events(K) {
       G.torch.fill(0); const l = rooms().sort(() => rnd() - 0.5).slice(0, LAMPS);
       for (const r of l) { const p = clearSpot(r.cx, r.cy, 0.5, G.props); G.props.push({ kind: 'lamp', x: p.x, y: p.y }); }
       G.event = { kind, n: l.length };
+    } else if (kind === 'vigil') {
+      const l = rooms(), r = l[Math.min(1, l.length - 1)]; if (r) { const p = clearSpot(r.cx, r.cy, 0.5, G.props); G.props.push({ kind: 'lamp', x: p.x, y: p.y }); G.event = { kind, n: PARTS, lit: 0, t: 0, next: 0 }; }
     } else if (kind === 'chase' && m.exit) {
       const D = Int16Array.from(fieldTo(m.start.x, m.start.y)), end = D[Math.floor(m.exit.y) * m.w + Math.floor(m.exit.x)];
       G.enemies = G.enemies.filter((e) => e.def.prop || e.champ || rnd() < 0.55);
@@ -23,11 +28,11 @@ export function events(K) {
   }
   /** It is over and the floor is a floor like any other. */
   function calm(won) {
-    const v = G.event; if (!v) return; G.event = null; const P = K.P;
+    const v = G.event; if (!v) return; G.event = null; const P = K.P, k = v.kind === 'dark' ? 'ev_lit' : v.kind === 'vigil' ? 'ev_held' : 'ev_away';
     if (won) {
       sfx('win'); shake(0.3); flash(P.x, P.y, 420, '#ffe0a0', 1); ring(P.x, P.y, 5, '#ffe0a0', 0.8);
       const c = clearSpot(P.x, P.y, 1.4, [...heroes(), ...G.props]); G.props.push({ kind: 'chest', x: c.x, y: c.y, rich: 1 });
-      banner(tr(v.kind === 'dark' ? 'ev_lit' : 'ev_away'), tr(v.kind === 'dark' ? 'ev_lit_d' : 'ev_away_d'));
+      banner(tr(k), tr(k + '_d'));
     } else toast('🌘 ' + tr('ev_letgo'));
   }
   function tick(dt) {
@@ -39,6 +44,7 @@ export function events(K) {
       }
       return;
     }
+    if (v.kind === 'vigil') return vigil(v, dt);
     v.at += v.speed * dt; v.tick -= dt; v.snd -= dt;
     if (v.snd <= 0) { v.snd = 5; sfx('wail'); }
     const m = G.map; for (const h of heroes()) if (!h.dead && dist(h, m.exit) < 3 && front(h.x, h.y) > 0) return as(h, () => calm(true));
@@ -49,18 +55,35 @@ export function events(K) {
     }
     if (v.at > v.end + 30) v.at = v.end + 30;
   }
+  /** The lantern only burns while somebody stands in its light, and the Dark has nothing against sending everybody it has. */
+  function vigil(v, dt) {
+    const p = watched(); if (!p) { G.event = null; return; } const by = heroes().filter((h) => !h.dead && dist(p, h) < REACH);
+    if (!v.t && !v.on) { if (!by.some((h) => dist(p, h) < 1.6)) return; v.on = 1; sfx('gong'); flash(p.x, p.y, 380, '#ffd080', 0.9); ring(p.x, p.y, REACH, '#ffd080', 0.8); toast('🏮 ' + tr('ev_vigil_go')); }
+    if (!by.length) return; v.t += dt; v.lit = Math.min(PARTS, Math.floor((v.t / VIGIL) * PARTS)); v.next -= dt;
+    if (v.t >= VIGIL) {
+      p.lit = 1; for (const e of G.enemies) if (!e.dead && !e.def.prop && !e.boss && dist(e, p) < 8) { e.stunT = Math.max(e.stunT || 0, 2.5); burst(e.x, e.y, '#ffd080', 6); }
+      for (let i = 0; i < 3; i++) ring(p.x, p.y, REACH + i * 2.4, '#ffd080', 0.5 + i * 0.25); for (const h of heroes()) if (!h.dead) as(h, () => heal(h.maxHp * 0.3)); return as(by[0], () => calm(true));
+    }
+    if (v.next > 0) return; v.next = 3.6; const here = G.enemies.filter((e) => !e.dead && !e.def.prop && dist(e, p) < 9).length; if (here > 9 || VIGIL - v.t < 3) return;
+    const kinds = [...new Set(G.map.spawns.map((s) => s.type))].filter((t) => t !== 'thief'); if (!kinds.length) return; const n = 3 + Math.floor(v.t / 9);
+    for (let i = 0, tries = 0; i < n && tries < 40; tries++) {
+      const a = rnd() * TAU, r = 5 + rnd() * 2.5, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (!canStand(x, y, 0.4) || !los(p.x, p.y, x, y)) continue; i++;
+      const e = mkEnemy(kinds[Math.floor(rnd() * kinds.length)], x, y, i === 1 && v.t > VIGIL * 0.55 && !v.big && (v.big = 1)); e.awake = true; G.enemies.push(e); burst(x, y, '#5a2a8a', 10, false); dust(x, y, 0.6, 5);
+    }
+    sfx('wail');
+  }
   const nearDark = (i) => { const v = G.event, w = G.map.w; for (const j of [i - 1, i + 1, i - w, i + w]) if (v.D[j] >= 0 && v.D[j] < v.at) return true; return false; };
   /** For a guest, whose world is run by somebody else: only what can be seen moves on. */
   function drift(dt) { const v = G.event; if (!v || v.kind !== 'chase' || !v.D) return; v.at += v.speed * dt; v.tick -= dt; if (v.tick <= 0) { v.tick = 0.5; for (let i = 0; i < v.D.length; i++) if (G.torch[i] && nearDark(i)) G.torch[i] = 0; } }
   /** Everybody has fallen and starts again: the Dark gives them another try, and after the third it loses interest. */
   function fell() { const v = G.event; if (v && v.kind === 'chase') { if (++v.falls > 2) calm(false); else v.at = -17; } }
   function quest() {
-    const v = G.event; if (!v) return ''; if (v.kind === 'dark') return tr('q_lamps', { n: v.lit || 0, m: v.n });
+    const v = G.event; if (!v) return ''; if (v.kind === 'dark') return tr('q_lamps', { n: v.lit || 0, m: v.n }); if (v.kind === 'vigil') { const p = watched(), n = Math.round(((v.lit || 0) / PARTS) * 100); return tr(!p || (!n && dist(p, K.P) > REACH) ? 'q_vigil0' : dist(p, K.P) > REACH ? 'q_vigil1' : 'q_vigil', { n }); }
     const n = Math.max(0, Math.round(front(K.P.x, K.P.y))); return n ? tr('q_chase', { n }) : tr('q_chase0');
   }
   /** The Dark on the floor, drawn right above the tiles. */
   function drawFloor(c, x0, x1, y0, y1) {
-    const v = G.event; if (!v || v.kind !== 'chase') return; const w = G.map.w;
+    const v = G.event; if (v && v.kind === 'vigil') return drawVigil(c, v); if (!v || v.kind !== 'chase') return; const w = G.map.w;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const d = v.D[y * w + x]; if (d < 0) continue; const q = v.at - d; if (q < -1.5) continue;
       const k = Math.min(1, (q + 1.5) / 3), sx = (x - y) * 32, sy = (x + y) * 16;
@@ -68,6 +91,14 @@ export function events(K) {
       if (q < 3) for (let i = 0; i < 2; i++) { const a = G.t * 1.7 + x * 3 + y * 5 + i * 2.6, up = ((G.t * 0.8 + x * 0.37 + y * 0.61 + i * 0.5) % 1); c.globalAlpha = 0.5 * k * (1 - up); S.ell(c, sx + Math.sin(a) * 15, sy + 14 - up * 34, 13 - up * 7, 9 - up * 4, i ? '#7a3ad0' : '#2c1050', null); }
     }
     c.globalAlpha = 1;
+  }
+
+  /** The circle of light on the floor, and how much of the watch is over running around its rim. */
+  function drawVigil(c, v) {
+    const p = watched(); if (!p) return; const [x, y] = S.iso(p.x, p.y), rx = REACH * 45, ry = REACH * 22.5, q = (v.lit || 0) / PARTS, on = v.on || q > 0, inn = dist(p, K.P) < REACH;
+    c.save(); c.globalAlpha = on ? (inn ? 0.16 : 0.07) + Math.sin(G.t * 4) * 0.02 : 0.05; S.ell(c, x, y, rx, ry, '#ffc870', null); c.globalAlpha = on ? 0.55 : 0.3; S.ell(c, x, y, rx, ry, null, inn ? '#ffd890' : '#8a90c0', 2.5);
+    if (q > 0) { c.globalAlpha = 1; c.lineCap = 'round'; for (const [w, col] of [[8, 'rgba(255,170,60,0.35)'], [4, '#ffe2a0']]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + q * TAU); c.stroke(); } }
+    c.restore();
   }
 
   // ---------------------------------------------------------------- the thief
@@ -135,7 +166,7 @@ export function events(K) {
   function shell(e, dmg) { const m = e.move; if (m && !(m.spit > 0)) { m.spit = 0.3; const P = K.P; sfx('clang'); enemyShot(e, Math.atan2(P.y - e.y, P.x - e.x) + (rnd() - 0.5) * 0.5, 6, e.dmg * 0.6, '#9be0ff'); } return dmg * 0.15; }
   /** Violet light along the edge of the Dark, so everybody can see where it is. */
   function glow(L_, cx, cy) {
-    const v = G.event; if (!v || v.kind !== 'chase') return; const w = G.map.w, h = G.map.h;
+    const v = G.event; if (v && v.kind === 'vigil') { const p = watched(); if (p && (v.on || v.lit)) { const [x, y] = S.iso(p.x, p.y), k = Math.sin(G.t * 11) * 0.03 + Math.sin(G.t * 5.3) * 0.03; L_(x, y - 30, 330 * (0.72 + 0.28 * ((v.lit || 0) / PARTS) + k), '#ffc060', 1, 1.2); } return; } if (!v || v.kind !== 'chase') return; const w = G.map.w, h = G.map.h;
     for (let y = Math.max(0, cy - 15); y < Math.min(h, cy + 16); y++) for (let x = Math.max(0, cx - 15); x < Math.min(w, cx + 16); x++) { const d = v.D[y * w + x]; if (d < 0 || (x + y) % 2 || Math.abs(v.at - d) > 1) continue; L_((x - y) * 32, (x + y) * 16 + 16, 80, '#8a4aff', 0.4, 0.7); }
   }
   function drawBeam(c) {

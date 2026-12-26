@@ -64,11 +64,11 @@ export const deepOf = (f) => (f > CAMPAIGN_FLOORS ? DEEPS[(f - CAMPAIGN_FLOORS -
 export const zoneName = (f) => (isWild(f) ? WILDS[actOfFloor(f)] : ACTS[actOfFloor(f)]).name;
 export const actOfFloor = (f) => Math.floor((f - 1) / FLOORS_PER_ACT) % ACTS.length;
 export const isBossFloor = (f) => f % FLOORS_PER_ACT === 0;
-/** Two floors of every act play by other rules: on one the lights are out, on the other the Dark comes after you. In the depths it is up to chance. */
+/** Two floors of every act play by other rules: on one the lights are out, on the other the Dark comes after you. From the second act on there is a third, right before the guardian: a lantern that wants to be watched. */
 export const eventOf = (f) => {
   if (isBossFloor(f) || isWild(f)) return null; const i = (f - 1) % FLOORS_PER_ACT, odd = actOfFloor(f) % 2;
-  if (f > CAMPAIGN_FLOORS) return [null, 'dark', null, 'chase', null][(f * 7) % 5];
-  return i === 3 ? (odd ? 'chase' : 'dark') : i === 5 ? (odd ? 'dark' : 'chase') : null;
+  if (f > CAMPAIGN_FLOORS) return [null, 'dark', 'vigil', 'chase', null][(f * 7) % 5];
+  return i === 3 ? (odd ? 'chase' : 'dark') : i === 5 ? (odd ? 'dark' : 'chase') : i === 7 && f > FLOORS_PER_ACT ? 'vigil' : null;
 };
 /** Good gear comes quickly in the first act, so the Dark has to catch up quickly too: grows over the first six floors, stays for the act, then lets go of a part of it again. */
 const swell = (f, k) => 1 + k * Math.min(1, (Math.max(1, f) - 1) / 5) * (1 - 0.4 * Math.max(0, Math.min(1, (f - 10) / 8)));

@@ -77,6 +77,7 @@ function botTick() {
     if (goal) { goal.floor = G.floor; goal.t = G.t; }
   } else if (goal.floor == null) { goal.floor = G.floor; goal.t = G.t; }
   if (G.event && G.event.kind === 'chase' && !(near && nd < 1.6)) goal = null; // run for it
+  if (G.event && G.event.kind === 'vigil' && G.event.on) { const l = G.props.find((p) => p.kind === 'lamp'); if (l && Math.hypot(l.x - P.x, l.y - P.y) > 2.6) goal = { o: l, floor: G.floor, t: G.t }; } // keep to the light
   let tx, ty, fight = false, best = goal && goal.e, bd = best ? Math.hypot(best.x - P.x, best.y - P.y) : 1e9;
   if (goal) { const g = goal.e || goal.p || goal.o; tx = g.x; ty = g.y; fight = !!goal.e; }
   else { const s = G.props.find((p) => p.kind === 'stairs') || G.props.find((p) => p.kind === 'portal'); if (!s) return; tx = s.x; ty = s.y; if (G.near === s) { document.getElementById('prompt').dispatchEvent(new PointerEvent('pointerdown')); return; } }

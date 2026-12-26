@@ -20,6 +20,7 @@ import { lift, slab, crackLines, drawMark, drawSpike, drawForce } from './force.
 import { MADE_OF } from './clangour.js';
 import * as GR from './grudge.js';
 import * as SL from './slips.js';
+import { glyph } from './glyphs.js';
 import { sfx as sound, audio, unlockAudio, setMusic, setVolume } from './audio.js';
 import * as STORY from './story.js';
 import { tr2 as tr, L2 as L, tr as plain, L as Lone, pick, setLang, getLang } from './i18n.js';
@@ -217,6 +218,7 @@ function resume(at) {
   }
   G.props = at.props.map((p) => ({ ...p })); for (const { x, y, ...p } of at.loot) G.pickups.push({ ...p, x, y, tx: x, ty: y, z: 0, t: 0 });
   if (map.boss) { G.boss = mkBoss(map.boss.type, map.boss.x, map.boss.y); if (at.boss === 1) G.enemies.push(G.boss); else { G.boss.dead = true; G.boss.hp = 0; G.boss.x = at.boss.x; G.boss.y = at.boss.y; leaveLight(); } }
+  if (at.vigil && at.props.some((p) => p.kind === 'lamp')) { const lit = clamp(Math.floor(at.vigil) || 1, 1, 20) - 1; G.event = { kind: 'vigil', n: 20, lit, t: (lit / 20) * 26, on: lit > 0 ? 1 : 0, next: 2 }; }
   if (at.dark) { G.event = { kind: 'dark', n: at.dark.n, lit: at.dark.lit }; G.torch.fill(0); }
   // where the hero stood, unless that was in the middle of a guardian's hall or the hero had just fallen
   if (at.hp > 0 && canStand(at.x, at.y, P.r) && !(at.boss === 1 && Math.hypot(at.x - G.boss.x, at.y - G.boss.y) < 14)) { P.x = at.x; P.y = at.y; }
@@ -435,7 +437,7 @@ function backTo(f, from) {
   const k = kept.get(f), down = k.props.find((p) => p.kind === 'stairs'); G.floor = f; P.maxFloor = Math.max(P.maxFloor, f);
   loadMap(k.map, k.pal);
   if (from === 'below' && down) { const at = clearSpot(down.x, down.y, 2); for (const h of heroes()) { h.x = at.x; h.y = at.y; } gather(); for (const m of G.minions) { m.x = m.own.x; m.y = m.own.y; m.px = m.x; m.py = m.y; } const [cx, cy] = S.iso(P.x, P.y); G.cam.x = cx; G.cam.y = cy; }
-  G.enemies = k.enemies; G.pickups = k.pickups; G.props = k.props; G.boss = k.boss; G.explored = k.explored; G.event = k.event; if (k.event) G.torch.fill(0);
+  G.enemies = k.enemies; G.pickups = k.pickups; G.props = k.props; G.boss = k.boss; G.explored = k.explored; G.event = k.event; if (k.event && k.event.kind === 'dark') G.torch.fill(0);
   for (const p of G.pickups) if (p.own && !heroes().includes(p.own)) p.own = null;
   for (const e of G.enemies) { e.prey = e.by = null; toughen(e); }
   spawnCompany(); reveal(); arrive(f);
@@ -666,8 +668,8 @@ const W_EL = { dmg: 'burn', hp: 'poison', crit: 'shock', haste: 'chill', move: '
 /** The element a weapon strikes with; plain weapons have none. */
 export const weaponEl = (w) => (!w || !w.rar ? null : w.leg != null ? ['burn', 'chill'][w.leg % 2] : W_EL[w.adj] || null);
 export const ELITE_MODS = {
-  fire: { el: 'burn', col: '#ff7a2a', icon: '🔥' }, frost: { el: 'chill', col: '#9be0ff', icon: '❄️' }, venom: { el: 'poison', col: '#8fe04a', icon: '🧪' },
-  storm: { el: 'shock', col: '#ffe86a', icon: '⚡' }, swift: { col: '#ffffff', icon: '💨' }, vamp: { col: '#e0354a', icon: '🩸' },
+  fire: { el: 'burn', col: '#ff7a2a', sign: 'shrine' }, frost: { el: 'chill', col: '#9be0ff', sign: 'frost' }, venom: { el: 'poison', col: '#8fe04a', sign: 'u_potion' },
+  storm: { el: 'shock', col: '#ffe86a', sign: 'cloud' }, swift: { col: '#ffffff', sign: 'u_boot' }, vamp: { col: '#e0354a', sign: 'necro2' },
 };
 /** A passive value of the hero (filled in by recalc from the skill tree). */
 const pv = (k) => (P && P.pv && P.pv[k]) || 0;
@@ -1248,7 +1250,7 @@ const net = syncer({ G, dist, as, heroes, tr, plain, deeds, toast: (m) => tell(m
     G.minions = []; loadMap(map, pal); unpackBits(m.seen, G.explored);
   },
   settled(first) { P = me; [G.cam.x, G.cam.y] = S.iso(me.x, me.y); reveal(); screen.arrive(first); },
-  event(ev) { const v = G.event; if (!ev || (ev.kind !== 'dark' && ev.kind !== 'chase')) G.event = null; else if (v && v.kind === ev.kind) Object.assign(v, ev); else { G.event = { at: -17, tick: 0, speed: 1.25, ...ev }; if (ev.kind === 'dark') G.torch.fill(0); else G.event.D = Int16Array.from(fieldTo(G.map.start.x, G.map.start.y)); } },
+  event(ev) { const v = G.event; if (!ev || !['dark', 'chase', 'vigil'].includes(ev.kind)) G.event = null; else if (v && v.kind === ev.kind) Object.assign(v, ev); else { G.event = { at: -17, tick: 0, speed: 1.25, ...ev }; if (ev.kind === 'dark') G.torch.fill(0); else if (ev.kind === 'chase') G.event.D = Int16Array.from(fieldTo(G.map.start.x, G.map.start.y)); } },
   keepHero(r) { const d = loadRaw(), h = (d.heroes[slot] = {}); for (const k of HERO_KEYS) if (r[k] !== undefined) h[k] = r[k]; d.slot = slot; store(d); cloud.touch(); },
   leftWorld(why) { G.mode = 'title'; P = lead = mate = me = null; crew = []; G.paused = false; cloud.push().catch(() => {}); screen.showTitle(why); } });
 /** Takes a saved hero (the one in slot i) or a new one of class cls to a friend's world. */
@@ -1260,6 +1262,7 @@ function called(h) { return h.name || L(CLASSES[h.cls].name); }
 /** Leaves the floor. If the others are not close by they get a moment to finish what they are doing. */
 /** On the way to a new floor of the Abyss there is paperwork. Online the host's guests would only see a menu they cannot answer, so there it is left out. */
 function descend(f) {
+  if (G.offer && G.offer.f === f) return ui.open('slips'); // whoever walks away and comes back finds the same three
   const l = f > CAMPAIGN_FLOORS && solo() && P === lead && !kept.has(f) ? SL.offer(lead.slips || []) : []; if (!l.length) return travel(() => enterFloor(f));
   G.offer = { f, l }; ui.open('slips');
 }
@@ -2506,8 +2509,14 @@ function drawEnemy(c, e) {
   if (e.sleepT > 0) { c.font = '700 13px "Trebuchet MS",sans-serif'; c.textAlign = 'center'; c.fillStyle = '#b8c8ff'; for (let i = 0; i < 3; i++) { const q = (G.t * 0.6 + i / 3) % 1; c.globalAlpha = 1 - q; c.fillText('z', 8 + q * 10, top + 6 - q * 22); } c.globalAlpha = 1; }
   if (e.weakT > 0) { c.font = '700 11px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#b8a8e8'; c.fillText('▼', -13 * sc, top + 8); }
   if (!e.boss && !d.prop && e.hp < e.maxHp) hpBar(c, top, e.hp / e.maxHp, e.champ ? 56 : e.elite ? 40 : 28, e.elite ? '#ffd84d' : '#ff6b7a');
-  if (e.elite && e.awake) { c.font = (e.champ ? '700 12px' : '700 10px') + ' "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = INK; const nm = (e.champ ? '☠ ' : '') + (mod ? mod.icon + ' ' : '') + (e.nem ? '☠ ' + Lone(GR.nameOf(e.nem)) : Lone(d.name)); if (e.nem) { c.font = '700 13px "Trebuchet MS","Segoe UI",sans-serif'; medals(c, top - 21, e.nem.n); } c.strokeText(nm, 0, top - 6); c.fillStyle = mod ? mod.col : '#ffb84d'; c.fillText(nm, 0, top - 6); }
-  if (e.curseT > 0) { c.font = '700 11px sans-serif'; c.textAlign = 'center'; c.fillStyle = EL.curse; c.fillText('☠', 12 * sc, top + 8); }
+  if (e.elite && e.awake) { c.font = (e.champ ? '700 12px' : '700 10px') + ' "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = INK; const nm = e.nem ? Lone(GR.nameOf(e.nem)) : Lone(d.name), big = e.nem || e.champ; if (e.nem) { c.font = '700 13px "Trebuchet MS","Segoe UI",sans-serif'; medals(c, top - 21, e.nem.n); } c.strokeText(nm, 0, top - 6); c.fillStyle = mod ? mod.col : '#ffb84d'; c.fillText(nm, 0, top - 6); const z = big ? 17 : 14; let sx = -c.measureText(nm).width / 2 - 3; for (const id of [mod && mod.sign, big && 'bone']) if (id) { sx -= z; seal(c, id, sx, top - 5 - z * 0.8, z); } }
+  if (e.curseT > 0) seal(c, 'bone', 12 * sc - 7, top - 3, 14);
+}
+const seals = new Map();
+/** A carved sign, painted into the world. The first time it is only ordered; a moment later it is there. */
+function seal(c, id, x, y, z) {
+  let im = seals.get(id); if (!im) { if (typeof Image === 'undefined') return; im = new Image(); im.src = glyph(id); seals.set(id, im); }
+  if (im.complete && im.naturalWidth) c.drawImage(im, x, y, z, z);
 }
 /** One little star for every hero it has on its conscience. It is always the same hero. */
 function medals(c, y, n) { n = Math.min(5, n); for (let i = 0; i < n; i++) S.drawStar(c, (i - (n - 1) / 2) * 11, y, 5, '#ffd84d', INK, 5); }
