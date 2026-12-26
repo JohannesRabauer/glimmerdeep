@@ -2127,13 +2127,13 @@ function pointTo(c, p, col = '#ffd24a') {
 }
 function draw(dt) {
   const goal = goalProp(); for (const p of G.props) if (p.goal) p.quiet = !!goal && goal !== p; // one arrow at a time
-  const c = ctx, m = G.map;
+  let c = ctx; const m = G.map, look = G.look, solid = m.wild || m.town; // look: a preview of other graphics, see tools/look.js
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.fillStyle = G.map.wild ? S.shade(S.grim(G.pal.f1, 0.8, 0.8), 0.42) : G.pal.bg; c.fillRect(0, 0, W, H);
+  if (look) c.clearRect(0, 0, W, H); else c.fillStyle = G.map.wild ? S.shade(S.grim(G.pal.f1, 0.8, 0.8), 0.42) : G.pal.bg; if (!look) c.fillRect(0, 0, W, H);
   moveCamera(dt);
   const sh = G.settings.shake ? G.trauma * G.trauma * 9 : 0;
   c.translate(W / 2 + Math.sin(G.rt * 51) * sh + clamp(G.kick.x, -26, 26), H / 2 + 20 + Math.sin(G.rt * 67) * sh + clamp(G.kick.y, -18, 18));
-  c.scale(G.zoom * (1 + G.punch), G.zoom * (1 + G.punch)); c.translate(-G.cam.x, -G.cam.y);
+  c.scale(G.zoom * (1 + G.punch), G.zoom * (1 + G.punch)); c.translate(-G.cam.x, -G.cam.y); if (look) { look.begin(c.getTransform()); c = look.layer('art'); }
   const hw = W / 2 / G.zoom + 70, hh = H / 2 / G.zoom + 90;
   const R = Math.ceil(Math.max(hw / 32, hh / 16) / 2) + 3;
   const [cx, cy] = camAt().map(Math.floor);
@@ -2149,6 +2149,7 @@ function draw(dt) {
     else if (G.edge[i]) list.push({ d: x + y + 1, k: 0, x: sx, y: sy - up * 0.6, low: G.edge[i] === 2, big: G.edge[i] === 3, tx: x, ty: y, torch: G.torch[i] });
     if (m.small && m.small.has(i)) list.push({ d: x + y + 1, k: 11, x: sx, y: sy - up, q: m.small.get(i) });
   }
+  if (look) c = look.layer('marks');
   for (const q of G.marks) drawMark(c, q);
   fate.drawFloor(c, x0, x1, y0, y1);
   // ground decals
@@ -2175,8 +2176,9 @@ function draw(dt) {
   for (const p of G.pickups) list.push({ d: p.x + p.y, k: 4, o: p });
   for (const s of G.shots) list.push({ d: s.x + s.y, k: 5, o: s });
   for (const h of heroes()) list.push({ d: h.x + h.y, k: 6, o: h });
-  list.sort((a, b) => a.d - b.d);
+  list.sort((a, b) => a.d - b.d); if (look) c = look.layer('stand');
   for (const it of list) {
+    if (look) { if (it.k === 0 && !solid) { look.wall(it, G.tiles, S); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x); c.restore(); } continue; } look.base(it, S.iso); }
     if (it.k === 11) { drawSprout(c, it); continue; }
     if (it.k === 0) {
       if (it.big) { const hid = heroes().some((h) => { const a = it.tx + 0.5 - h.x, b = it.ty + 0.5 - h.y; return a + b > 0 && a + b < 2.6 && Math.abs(a - b) < 1; }); c.globalAlpha = hid ? 0.5 : 1; c.drawImage(G.tiles.big, it.x - 33, it.y - S.WH - 1); c.globalAlpha = 1; continue; }
@@ -2199,6 +2201,7 @@ function draw(dt) {
     c.restore();
   }
   for (const o of G.things) drawThing(c, o, G, 2);
+  if (look) c = look.layer('glow');
   // effects on top
   fate.drawBeam(c);
   for (const f of G.fx) {
@@ -2214,7 +2217,7 @@ function draw(dt) {
       c.globalCompositeOperation = 'lighter'; c.strokeStyle = f.color || '#ffffff'; c.lineWidth = 11 * (1 - k * 0.5); c.lineCap = 'round'; c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.stroke(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     } else if (f.k === 'fall') { const [fx, fy] = S.iso(f.x, f.y), z = (1 - k) * 160; S.poly(c, [fx + z * 0.3, fy - z - 22, fx, fy - z], null, 'rgba(255,140,50,0.7)', 5, false); S.ell(c, fx, fy - z, 5, 5, f.color, '#ffe9a8', 1.5); }
   }
-  lighting(c);
+  if (look) { gatherLights(); look.render(lights, G, heroes()); c = ctx; } else lighting(c);
   c.textAlign = 'center';
   for (const t of G.texts) {
     if (t.t < 0) continue;
