@@ -452,7 +452,7 @@ const PANELS = {
     const duo = A.net.on ? '' : M ? `<div class="setrow"><span>${tr('p2')}: ${L(CLASSES[M.cls].name)}<small class="sub"> ${mine ? devName(mine) : ''}</small></span><span><button class="btn" data-act="swapdev">⇄ ${tr('swapdev')}</button> <button class="btn" data-act="leave">${tr('p2_leave')}</button></span></div>` : A.G.touch ? '' : `<div class="setrow"><span>🎮 ${tr('duo')}</span><button class="btn go" data-act="opjoin">${tr('p2_add')}</button></div>`;
     const cl = cloud.on ? `<div class="setrow"><span>☁️ ${tr('cl_name')}<small class="sub"> ${cloudLine()}</small></span><button class="btn${cloud.problem ? ' go' : ''}" data-act="cloud"${cloud.busy ? ' disabled' : ''}>${tr('cl_now')}</button></div>` : '';
     const gu = M && M.guest ? `<div class="setrow"><span>☁️ ${tr('p2')}: ${esc(guest.who)}<small class="sub"> ${guest.problem ? tr(guest.problem === 'newer' ? 'gu_newer' : 'cl_' + guest.problem) : guest.saved ? tr('cl_last', { t: when(guest.saved) }) : ''}</small></span><button class="btn${guest.problem ? ' go' : ''}" data-act="guest"${guest.problem === 'newer' ? ' disabled' : ''}>${tr('cl_now')}</button></div>` : '';
-    return [tr('menu'), `${duo}${world}${gu}${cl}<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${volRow('sound', 'data-act')}${volRow('music', 'data-act')}${A.net.guest ? '' : `<div class="setrow col"><span>${tr('diff')}</span><div>${diffRow(A.diffNow(), 'data-act')}</div></div>`}${tog('shake')}
+    return [tr('menu'), `${duo}${world}${gu}${cl}<div class="setrow"><span>${tr('language')}</span><span><button class="btn${getLang() === 'de' ? ' go' : ''}" data-act="lang:de">Deutsch</button> <button class="btn${getLang() === 'en' ? ' go' : ''}" data-act="lang:en">English</button></span></div>${volRow('sound', 'data-act')}${volRow('music', 'data-act')}${A.net.guest ? '' : `<div class="setrow col"><span>${tr('diff')}</span><div>${diffRow(A.diffNow(), 'data-act')}</div></div>`}${tog('shake')}${A.G.noGl ? '' : `<div class="setrow"><span>${tr('gfx')}</span><button class="btn" data-act="gfx">${tr('gfx_' + (S.gfx || 'auto'))}</button></div>`}
       <div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-act="fs">⛶</button></div><button class="btn wide" data-act="title">${tr(A.net.guest ? 'net_leave_b' : 'totitle')}</button><p class="hint">${tr('credits')}</p>`];
   },
   /** The room for friends on other computers. */
@@ -559,6 +559,7 @@ function act1(a) {
     case 'tab': bookTab = arg; sfx('ui'); break;
     case 'lang': A.changeLang(arg); cache.clear(); ui.dirty = true; break;
     case 'toggle': A.setSetting(arg, !A.G.settings[arg]); sfx('ui'); break;
+    case 'gfx': A.setSetting('gfx', nextGfx()); sfx('ui'); break;
     case 'vol': A.setVol(arg, +arg2); sfx('ui'); break;
     case 'diff': A.setDiff(+arg); break;
     case 'fs': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
@@ -616,7 +617,7 @@ function renderTitle() {
       : `<div class="save none"><div><small>${tr('slot_n', { n: i + 1 })}</small><p>${tr('slot_free')}</p></div><div class="sbtn"><button class="btn" data-t="slot:${i}">${tr('newgame')}</button></div></div>`)).join('')}</div>${back}`;
   } else if (titleView === 'settings') {
     const S = A.G.settings;
-    t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('menu')}</h2><div class="cinfo sets">${volRow('sound', 'data-t')}${volRow('music', 'data-t')}${['shake'].map((k) => `<div class="setrow"><span>${tr(k)}</span><button class="btn${S[k] ? ' go' : ''}" data-t="toggle:${k}">${tr(S[k] ? 'on' : 'off')}</button></div>`).join('')}<div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-t="fs">⛶</button></div><p class="hint">${tr('ctrl_pc')}</p><p class="hint">🎮 ${tr('ctrl_pad')}</p><p class="hint">${tr('ctrl_touch')}</p></div>${back}`;
+    t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('menu')}</h2><div class="cinfo sets">${volRow('sound', 'data-t')}${volRow('music', 'data-t')}${['shake'].map((k) => `<div class="setrow"><span>${tr(k)}</span><button class="btn${S[k] ? ' go' : ''}" data-t="toggle:${k}">${tr(S[k] ? 'on' : 'off')}</button></div>`).join('')}${A.G.noGl ? '' : `<div class="setrow"><span>${tr('gfx')}</span><button class="btn" data-t="gfx">${tr('gfx_' + (S.gfx || 'auto'))}</button></div>`}<div class="setrow"><span>${tr('fullscreen')}</span><button class="btn" data-t="fs">⛶</button></div><p class="hint">${tr('ctrl_pc')}</p><p class="hint">🎮 ${tr('ctrl_pad')}</p><p class="hint">${tr('ctrl_touch')}</p></div>${back}`;
   } else {
     const cards = CLASS_ORDER.map((c) => `<button class="ccard${pickCls === c ? ' on' : ''}" data-t="pick:${c}" style="--rc:${CLASSES[c].color}"><canvas width="96" height="96" data-hero="${c}"></canvas><b>${L(CLASSES[c].name)}</b></button>`).join('');
     const c = pickCls && CLASSES[pickCls];
@@ -624,6 +625,7 @@ function renderTitle() {
     t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('choose')}</h2><div class="cards">${cards}</div>${info}${back}`;
   }
 }
+const nextGfx = () => { const l = ['auto', 'high', 'lite', 'off']; return l[(l.indexOf(A.G.settings.gfx || 'auto') + 1) % 4]; };
 let pickDiff = 1, afterSync = null; // the hero to start with once the player has answered
 /** Starts a saved game. With the backup on, both copies are compared first, so nobody plays on with an old one. */
 function begin(id) {
@@ -650,6 +652,7 @@ function titleAct(a) {
     case 'diff': pickDiff = +arg; return renderTitle();
     case 'saves': case 'settings': titleView = cmd; return renderTitle();
     case 'toggle': A.setSetting(arg, !A.G.settings[arg]); return renderTitle();
+    case 'gfx': A.setSetting('gfx', nextGfx()); return renderTitle();
     case 'fs': return fullscreen();
     case 'pick': pickCls = arg; renderTitle(); { const b = $('title').querySelector('.cinfo'); if (b) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } return;
     case 'del': if (sureDel !== +arg) { sureDel = +arg; return renderTitle(); } sureDel = -1; A.deleteSlot(+arg); if (!A.slots().heroes.some(Boolean)) titleView = 'main'; return renderTitle();

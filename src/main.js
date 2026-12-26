@@ -1,4 +1,6 @@
 import { boot } from './game.js';
+import { startLook, lookTest } from './look.js';
 
 boot();
-if (/debug.*look=/.test(location.search)) import('../tools/look.js'); // previews of other graphics
+startLook();
+if (window.FT) window.FT.look = lookTest;

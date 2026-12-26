@@ -45,7 +45,12 @@ function star(c, x, y, r, fill, stroke = INK, n = 4, rot = 0) {
   if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.5; c.stroke(); }
 }
 /** Soft additive glow. */
+/** While the painter (look.js) is at work, figures are drawn on a layer of their own. Rings on the ground, light and writing do not belong to the figure, so they go to other layers. */
+export const stage = { on: null };
+const via = (c, to) => { if (!stage.on || c !== stage.on.stand) return c; const d = stage.on[to]; d.setTransform(c.getTransform()); d.globalAlpha = to === 'top' ? 1 : c.globalAlpha; d.globalCompositeOperation = 'source-over'; return d; };
+export const under = (c) => via(c, 'marks'), over = (c) => via(c, 'top'), lit = (c) => via(c, 'glow');
 function glow(c, x, y, r, col, a = 0.5) {
+  c = lit(c);
   const g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
   const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter';
@@ -96,7 +101,7 @@ function faceMark(c, cls, C) {
   }
 }
 function teeth(c, x, y, w, n = 4, col = '#efe6d2') { const pts = [x - w, y]; for (let i = 0; i < n; i++) { const a = x - w + (2 * w * (i + 0.5)) / n, b = x - w + (2 * w * (i + 1)) / n; pts.push(a, y + 3, b, y); } P(c, pts, col, INK, 1); }
-export function shadow(c, r) { E(c, 0, 0, r, r * 0.45, 'rgba(0,0,0,0.42)', null); }
+export function shadow(c, r) { if (stage.on && c === stage.on.stand) return; E(c, 0, 0, r, r * 0.45, 'rgba(0,0,0,0.42)', null); }
 
 // ---------------------------------------------------------------- tiles
 function cv(w, h) { const k = document.createElement('canvas'); k.width = w; k.height = h; return k; }
@@ -569,7 +574,7 @@ function houseWindow(c, x0, x1, k, lit) {
 const PLACE = scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow, shadow, INK, WOOD, WH, LOW });
 export const makeTiles = PLACE.makeTiles;
 /** Floats over somebody who has a story to tell. */
-export function drawTaleMark(c, t) { const y = -62 + Math.sin(t * 2.4) * 3; glow(c, 0, y, 16, '#ffd870', 0.55); star(c, 0, y, 8, '#ffe9a0', INK, 4, 0); }
+export function drawTaleMark(c, t) { c = over(c); const y = -62 + Math.sin(t * 2.4) * 3; glow(c, 0, y, 16, '#ffd870', 0.55); star(c, 0, y, 8, '#ffe9a0', INK, 4, 0); }
 // ---------------------------------------------------------------- props
 export function drawProp(c, p, t, G) {
   switch (p.kind) {
@@ -710,6 +715,7 @@ function drawWay(c, p, t) {
 }
 /** The arrow over the next step of the story. */
 export function goalMark(c, y0, t) {
+  c = over(c);
   const y = y0 + Math.sin(t * 4) * 4;
   P(c, [-9, y - 9, 0, y, 9, y - 9], null, INK, 7, false); P(c, [-9, y - 9, 0, y, 9, y - 9], null, '#ffe14d', 3.6, false); glow(c, 0, y - 4, 20, '#ffe14d', 0.4);
 }

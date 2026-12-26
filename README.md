@@ -197,6 +197,8 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `src/scenery.js`, `src/scenes.js` | walls, floors, plants and houses; painted scenes |
 | `src/story.js`, `src/tales.js` | lore, dialogs and chronicle; cutscenes and village tales |
 | `src/bough.js` | the skill tree as a picture |
+| `src/look.js` | the painter: lights the drawn picture in WebGL, brings the weather, picks a quality the machine can manage |
+| `src/shaders.js` | the shaders for stone, ground, figures, puddles, rain and snow |
 | `src/resume.js` | remembers the floor a hero was on when the game was closed |
 | `src/films.js`, `src/shots.js` | the films: order, texts and sounds; the moving pictures |
 | `src/i18n.js` | interface texts in both languages |

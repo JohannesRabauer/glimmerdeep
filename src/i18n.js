@@ -183,6 +183,7 @@ export const UI = {
   quieter: ['Leiser', 'Quieter'],
   louder: ['Lauter', 'Louder'],
   diff: ['Schwierigkeit', 'Difficulty'],
+  gfx: ['Grafik', 'Graphics'], gfx_auto: ['Automatisch', 'Automatic'], gfx_high: ['Hoch', 'High'], gfx_lite: ['Sparsam', 'Light'], gfx_off: ['Einfach', 'Simple'],
   shake: ['Beben und Vibration', 'Shaking and vibration'],
   fullscreen: ['Vollbild', 'Fullscreen'],
   totitle: ['Zum Titelbild', 'Back to title'],

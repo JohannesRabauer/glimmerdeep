@@ -13,8 +13,8 @@ export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow,
 
   // ---------------------------------------------------------------- what grows and lies about
   const SPOT = '#e8c8f0';
-  function plant(c, kind, s) {
-    E(c, 0, 1, 15 * s, 7 * s, 'rgba(0,0,0,0.3)', null); c.save(); c.scale(s, s); const lw = Math.min(2, 1.1 / s + 0.4);
+  function plant(c, kind, s, free) {
+    if (!free) E(c, 0, 1, 15 * s, 7 * s, 'rgba(0,0,0,0.3)', null); c.save(); c.scale(s, s); const lw = Math.min(2, 1.1 / s + 0.4);
     const leaf = (pts, col) => { for (const [x, y, r] of pts) E(c, x, y, r, r * 0.8, col, INK, lw * 1.9); for (const [x, y, r] of pts) E(c, x, y, r - 0.4, r * 0.8 - 0.4, col, null); };
     const tuft = (x, y, r, col) => { c.beginPath(); c.arc(x, y, r, 3.5, 5.5); c.strokeStyle = col; c.lineWidth = 1.3; c.stroke(); };
     if (kind === 'tree') {
@@ -141,11 +141,12 @@ export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow,
     return k;
   }
 
-  function makeTiles(pal, nature) {
+  /** free: only what grows, without the ground and the shadow under it. */
+  function makeTiles(pal, nature, free) {
     if (nature) {
       const g1 = grim(pal.f1, 0.85, 0.82), g2 = grim(pal.f2, 0.85, 0.82), ground = shade(g1, 0.8);
       // at: [x, y, size] of everything that stands on the tile, from back to front; one small thing gets no ground of its own, because you can walk over it
-      const nat = (h, at, bare) => { const k = cv(66, 34 + h), c = k.getContext('2d'); if (!bare) P(c, [33, h, 66, h + 17, 33, h + 34, 0, h + 17], ground, ground, 1); c.translate(33, h + 17); for (const [x, y, s] of at) { c.save(); c.translate(x, y); plant(c, nature, s); c.restore(); } return k; };
+      const nat = (h, at, bare) => { const k = cv(66, 34 + h), c = k.getContext('2d'); if (!bare && !free) P(c, [33, h, 66, h + 17, 33, h + 34, 0, h + 17], ground, ground, 1); c.translate(33, h + 17); for (const [x, y, s] of at) { c.save(); c.translate(x, y); plant(c, nature, s, free); c.restore(); } return k; };
       const skirt = [[-17, 1, 0.34], [17, 1, 0.32]], front = [[-8, 8, 0.36], [9, 9, 0.3]], wall = nat(WH, [[0, 0, 1]]);
       return { floor: softFloor(nature, g1, g2), wall, walls: [wall], big: nat(WH, [...skirt, [0, 0, 1], ...front]), low: nat(LOW, [[1, -6, 0.42], [-16, 0, 0.44], [16, 0, 0.4], [-7, 6, 0.46], [9, 7, 0.38]]), sprout: nat(LOW, [[0, 0, 0.5]], true) };
     }
