@@ -1,6 +1,6 @@
 // Glimmerdeep – procedural dungeon generation (pure, testable in Node).
 import { HOMES, homeTown } from './quests.js';
-import { ACTS, WAYS, WILDS, isWild, actOfFloor, isBossFloor, CAMPAIGN_FLOORS, FLOORS_PER_ACT, tierOf } from './data.js';
+import { ACTS, WAYS, WILDS, WILD_FLOORS, isWild, actOfFloor, isBossFloor, CAMPAIGN_FLOORS, FLOORS_PER_ACT, tierOf } from './data.js';
 
 export function rng32(seed) {
   let a = seed >>> 0;
@@ -127,6 +127,22 @@ export function generate(floor, seed) {
     exitRoom = rooms.slice(1).reduce((a, b) => (roomDist(dist, b) > roomDist(dist, a) ? b : a));
   }
   startRoom.start = true; exitRoom.exit = true;
+  // Nobody climbs stairs in a meadow: out here the ways in and out are gaps in the edge of the clearing, with a trodden path. Only the last one is a door, into the dungeon.
+  const gates = {}, road = new Set();
+  if (wild) {
+    const on = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && tiles[y * W + x] === 1, door = (floor - 1) % FLOORS_PER_ACT === WILD_FLOORS - 1;
+    const gate = (r, need) => { let best = null; const mx = Math.floor(r.cx), my = Math.floor(r.cy);
+      for (const [dx, dy] of [[-1, 0], [0, -1]]) for (let o = -3; o <= 3; o++) { let x = mx + (dy ? o : 0), y = my + (dx ? o : 0); const two = (k) => [on(x + dx * k, y + dy * k), on(x + dx * k + (dy ? -1 : 0), y + dy * k + (dx ? -1 : 0))]; if (two(0).includes(false) || two(1).includes(false) && two(-3).includes(false)) continue; let n = 0; while (n < 14 && !two(1).includes(false)) { x += dx; y += dy; n++; }
+        let deep = 0; while (deep < 5 && x + dx * (deep + 1) > 0 && y + dy * (deep + 1) > 0 && !two(deep + 1).includes(true)) deep++; if (deep < need || two(-3).includes(false) || two(-2).includes(false) || two(-1).includes(false)) continue; const cost = Math.abs(o) * 1.5 + n - Math.min(deep, 4) * 2; if (!best || cost < best.cost) best = { cost, x, y, dx, dy, deep }; }
+      return best; };
+    const lay = (g, len) => { const w2 = g.dx ? -W : -1; for (let k = -len; k <= 0; k++) for (const s of [0, w2]) { const i = (g.y + g.dy * k) * W + g.x + g.dx * k + s; if (tiles[i] === 1) road.add(i); } };
+    const open = (g) => { const w2 = g.dx ? -W : -1; for (let k = 1; k <= Math.min(4, g.deep - 1); k++) for (const s of [0, w2]) { const i = (g.y + g.dy * k) * W + g.x + g.dx * k + s; tiles[i] = 2; road.add(i); } };
+    const put = (g) => ({ x: g.dx ? g.x + 0.35 : g.x, y: g.dx ? g.y : g.y + 0.35, ax: g.dx ? 'y' : 'x' });
+    const a = gate(startRoom, 2) || gate(startRoom, 1), b = gate(exitRoom, 2) || gate(exitRoom, 1);
+    if (a) { lay(a, 8); open(a); gates.up = put(a); gates.from = [a.x - a.dx * 3, a.y - a.dy * 3]; }
+    if (b) { lay(b, 8); if (!door) open(b); }
+    gates.exit = { ...(b ? put(b) : { x: Math.floor(exitRoom.cx) + 0.5, y: Math.floor(exitRoom.cy) + 0.5, ax: 'y' }), door };
+  }
 
   // populate
   const act = ACTS[actOfFloor(floor)];
@@ -146,11 +162,12 @@ export function generate(floor, seed) {
     return { x: r.cx, y: r.cy };
   };
   // Nothing happens around the ways out: no creatures, no chests, nobody to talk to. The way back up lies a few steps from where you arrive.
-  const sx0 = Math.floor(startRoom.cx), sy0 = Math.floor(startRoom.cy), open9 = (x, y) => { let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (tiles[(y + dy) * W + x + dx] === 1) n++; return n; };
+  const [sx0, sy0] = gates.from || [Math.floor(startRoom.cx), Math.floor(startRoom.cy)], open9 = (x, y) => { let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (tiles[(y + dy) * W + x + dx] === 1) n++; return n; };
   let up = null, ub = -1; const fromStart = bfs(sx0, sy0);
   for (let y = sy0 - 3; y <= sy0 + 3; y++) for (let x = sx0 - 3; x <= sx0 + 3; x++) { const d = Math.hypot(x - sx0, y - sy0), way = x > 0 && y > 0 && x < W - 1 && y < H - 1 ? fromStart[y * W + x] : -1; if (d < 2 || way < 0 || way > 7) continue; const v = open9(x, y) - (x + y - sx0 - sy0) * 0.4 - Math.abs(d - 2.4); if (v > ub || !up) { ub = v; up = { x: x + 0.5, y: y + 0.5 }; } }
+  if (gates.up) up = gates.up; else if (wild && up) up.ax = 'y'; const way = gates.exit || { x: Math.floor(exitRoom.cx) + 0.5, y: Math.floor(exitRoom.cy) + 0.5 };
   const quiet = (cx, cy, R) => { for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(H - 1, cy + R); y++) for (let x = Math.max(0, Math.floor(cx - R)); x <= Math.min(W - 1, cx + R); x++) if (Math.hypot(x - cx, y - cy) <= R) used.add(y * W + x); };
-  quiet(sx0, sy0, QUIET); if (!boss) quiet(Math.floor(exitRoom.cx), Math.floor(exitRoom.cy), QUIET);
+  quiet(sx0, sy0, QUIET); if (!boss) quiet(Math.floor(way.x), Math.floor(way.y), QUIET); for (const i of road) used.add(i);
   let normal = rooms.filter((r) => !r.start && !r.arena && (boss || !r.exit)); if (normal.length < 3) normal = rooms.filter((r) => !r.start && !r.arena);
   for (const r of normal) {
     const n = Math.round((r.w * r.h) / 9) + ri(1, 3) + Math.min(3, Math.floor(tierOf(floor) / 5));
@@ -184,12 +201,13 @@ export function generate(floor, seed) {
   }
   const out = {
     w: W, h: H, tiles, rooms, floor, boss: null, exit: null, up, spawns, props,
-    start: { x: Math.floor(startRoom.cx) + 0.5, y: Math.floor(startRoom.cy) + 0.5 },
+    start: { x: sx0 + 0.5, y: sy0 + 0.5 },
   };
   if (wild) { const taken = new Set(props.map((p) => Math.floor(p.y) * W + Math.floor(p.x))); if (up) taken.add(Math.floor(up.y) * W + Math.floor(up.x)); out.small = new Map(small.filter((i) => !taken.has(i)).map((i) => [i, { k: 0 }])); out.big = new Set(big); }
+  if (road.size) { out.road = road; for (const i of road) out.small.delete(i); }
   if (wild) { out.wild = true; out.nature = WILDS[actOfFloor(floor)].nature; out.sky = WILDS[actOfFloor(floor)].sky; }
   if (boss) out.boss = { x: exitRoom.cx, y: exitRoom.cy, type: act.boss, room: exitRoom };
-  else out.exit = { x: Math.floor(exitRoom.cx) + 0.5, y: Math.floor(exitRoom.cy) + 0.5 };
+  else out.exit = way;
   return out;
 }
 

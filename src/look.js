@@ -4,13 +4,13 @@ import { G } from './game.js';
 import * as S from './sprites.js';
 import { stage } from './sprites.js';
 import * as GLSL from './shaders.js';
-const { PX, HT, NL } = GLSL, HS = 512;
+const { PX, HT, NL } = GLSL, HS = 256;
 
 // ---------------------------------------------------------------- weather
 const MOON = [0.6, 0.72, 1], CALM = { rain: 0, snow: 0, leaf: 0, mote: 0, ember: 0, drip: 0, fog: 0.45, wet: 0.12, cover: 0, sun: 0.5, sunc: MOON, amb: 1, ambc: [0.72, 0.8, 1.02], cloud: 0.6, wind: [0.06, -0.03], storm: 0, bloom: 0.7, warm: 0, cool: 0.6, motec: [0.9, 0.9, 1] };
 export const SKIES = {
   dusk: { sun: 1.25, sunc: [1, 0.6, 0.3], amb: 1.15, ambc: [0.78, 0.7, 0.86], leaf: 1, fog: 0.5, warm: 0.5, cool: 0.15, wind: [0.16, -0.05], mote: 0.4, motec: [1, 0.75, 0.35] },
-  clear: { sun: 1.05, amb: 1, fog: 0.25, cool: 0.7, cloud: 0.8 },
+  clear: { sun: 1.05, amb: 0.95, fog: 0.25, cool: 0.4, cloud: 0.8 },
   fog: { sun: 0.15, amb: 1.25, ambc: [0.78, 0.84, 0.92], fog: 2.6, wet: 0.5, cool: 0.4, wind: [0.1, 0.02] },
   drizzle: { rain: 0.4, wet: 0.75, fog: 0.9, sun: 0.25, cool: 0.8, cloud: 1 },
   rain: { rain: 1, wet: 0.95, fog: 0.6, sun: 0.22, cool: 1, wind: [0.1, -0.04], bloom: 0.75 },
@@ -44,11 +44,11 @@ function weather(m, dt) {
 // ---------------------------------------------------------------- WebGL
 /** high: everything. lite: for phones, with shorter rays and without mirrors. */
 const LEVELS = {
-  high: { OCT: 4, MARCH: 34, SUNSTEPS: 14, SH1: 18, SH2: 12, MIRROR: 46, AIR: 9, lights: 18, shadows: 9, drops: 1 },
+  high: { OCT: 4, MARCH: 30, SUNSTEPS: 9, SH1: 13, SH2: 8, MIRROR: 40, AIR: 6, lights: 14, shadows: 5, drops: 1 },
   lite: { OCT: 3, MARCH: 20, SUNSTEPS: 7, SH1: 9, SH2: 6, MIRROR: 0, AIR: 4, lights: 9, shadows: 3, drops: 0.5 },
 };
 const NAMES = ['GEO-1', 'LIT', 'MASK', 'BLUR', 'REF', 'VOL', 'DOWN', 'FIN', 'SKY', 'RING'], layers = ['marks', 'stand', 'glow', 'base'];
-let gl, cv, main, cutting = null, prog = null, built = '', wait = null, tex = {}, fb = {}, size = '', scale = 1, T, bolt = 0, nextBolt = 6, dtNow = 0.016, broken = 0;
+let gl, cv, main, cutting = null, prog = null, kits = {}, built = '', aim = '', wait = null, tex = {}, fb = {}, size = '', scale = 1, T, bolt = 0, nextBolt = 6, dtNow = 0.016, broken = 0;
 const L2 = {}; let hc, hx, mapBuf, mapKey;
 function open() {
   cv = document.createElement('canvas'); cv.id = 'look'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none'; main.before(cv);
@@ -60,11 +60,11 @@ function open() {
   { const n = new Uint8Array(65536); let s = 4711; for (let i = 0; i < 65536; i++) { s = (Math.imul(s, 1103515245) + 12345) >>> 0; n[i] = (s >>> 16) & 255; } tex.noise = mk(gl.LINEAR, gl.REPEAT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, n); }
   tex.map = mk(gl.LINEAR); tex.hgt = mk(gl.LINEAR); if (!hc) { hc = document.createElement('canvas'); hc.width = hc.height = HS; hx = hc.getContext('2d'); }
 }
-function shut() { off(); cv.remove(); gl = null; prog = wait = cutting = null; built = size = ''; tex = {}; fb = {}; }
+function shut() { off(); cv.remove(); gl = null; prog = wait = cutting = null; kits = {}; built = aim = size = ''; tex = {}; fb = {}; }
 /** Building the shaders takes a few seconds; the browser does it on the side while the game goes on in its plain picture. */
-function build(level) { built = level; wait = make(NAMES); }
-function make(names) {
-  const L = LEVELS[built], out = {}; let head = '#version 300 es\n' + Object.entries(L).filter(([k]) => k === k.toUpperCase()).map(([k, v]) => `#define ${k} ${v}\n`).join('');
+function build(level) { aim = level; cutting = null; wait = make([...NAMES, ...(G.map && styleOf(G.map) >= 0 ? ['GEO' + styleOf(G.map)] : [])], level); }
+function make(names, level = built) {
+  const L = LEVELS[level], out = {}; let head = '#version 300 es\n' + Object.entries(L).filter(([k]) => k === k.toUpperCase()).map(([k, v]) => `#define ${k} ${v}\n`).join('');
   for (const n of names) { const geo = n.startsWith('GEO'); if (geo) head += `#undef STYLE\n#define STYLE ${n.slice(3)}\n`; const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, n === 'SKY' || n === 'RING' ? GLSL.SKY_VS : GLSL.VS], [gl.FRAGMENT_SHADER, GLSL[geo ? 'GEO' : n]]].map(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, head + s); gl.compileShader(h); gl.attachShader(p, h); return h; }); gl.linkProgram(p); out[n] = { p, sh, t: performance.now() }; }
   return out;
 }
@@ -75,7 +75,7 @@ function ready(w) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('Glimmerdeep: shader ' + n, gl.getShaderInfoLog(sh[0]), gl.getShaderInfoLog(sh[1]), gl.getProgramInfoLog(p)); G.noGl = true; return false; }
     const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = { loc: gl.getUniformLocation(p, a.name), type: a.type }; } out[n] = { p, u };
   }
-  const first = w === wait; prog = { ...(first ? {} : prog), ...out };
+  const first = w === wait; if (first) built = aim; prog = kits[built] = { ...(first ? {} : prog), ...out };
   if (first) { target('warm', 4, 4, 2); target('warmg', 4, 4, 1, gl.RGBA32UI); pass('LIT', fb.warm, {}, { tG: fb.warmg.t[0], tMap: tex.noise, tHgt: tex.noise, tStand: tex.noise, tBase: tex.noise, tPuff: tex.noise, tBody: tex.noise }); } // its first use takes a moment, better now than in a fight
   return true;
 }
@@ -83,7 +83,7 @@ function mk(f, w = gl.CLAMP_TO_EDGE) { const t = gl.createTexture(); gl.bindText
 function target(name, w, h, n = 1, fmt = gl.RGBA16F) { w = Math.max(1, w); h = Math.max(1, h); const o = fb[name] = { f: gl.createFramebuffer(), t: [], w, h }; gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); for (let i = 0; i < n; i++) { const t = mk(fmt === gl.RGBA16F ? gl.LINEAR : gl.NEAREST); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); o.t.push(t); } gl.drawBuffers(o.t.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); }
 function resize() {
   for (const o of Object.values(fb)) { o.t.forEach((t) => gl.deleteTexture(t)); gl.deleteFramebuffer(o.f); } fb = {}; const w = cv.width = Math.round(main.width * scale), h = cv.height = Math.round(main.height * scale);
-  for (const l of layers) { const k = l === 'base' ? 0.5 : 1; L2[l].canvas.width = Math.ceil(main.width * k); L2[l].canvas.height = Math.ceil(main.height * k); }
+  for (const l of layers) { const k = l === 'base' ? 0.5 : scale; L2[l].canvas.width = Math.ceil(main.width * k); L2[l].canvas.height = Math.ceil(main.height * k); }
   target('geo', w, h, 1, gl.RGBA32UI); target('lit', w, h, 2); target('ref', w, h); target('rip', w >> 1, h >> 1); target('vol', w >> 2, h >> 2); target('volb', w >> 2, h >> 2); for (const n of ['puff', 'puffb']) target(n, w >> 1, h >> 1); for (const n of ['body', 'bodyb']) target(n, w >> 2, h >> 2); for (let i = 1; i <= 4; i++) target('b' + i, w >> (i + 1), h >> (i + 1));
 }
 function pass(name, out, uni, tx, count = 0) {
@@ -101,23 +101,24 @@ const mute = (c, s) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) =>
 // ---------------------------------------------------------------- what the game calls while it draws
 const bare = new WeakMap(), NATURE = { tree: 1, shroom: 1, rock: 2, pillar: 2, pine: 4 };
 const painter = {
-  begin(m) { const s = main.width + 'x' + main.height + '/' + scale; if (size !== s) { size = s; resize(); } T = m; for (const l of layers) { const c = L2[l]; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, c.canvas.width, c.canvas.height); } stage.on = { stand: L2.stand, marks: L2.marks, glow: L2.glow, top: main.getContext('2d') }; },
-  layer(n) { const c = L2[n]; c.setTransform(T); return c; },
+  begin(m) { const s = main.width + 'x' + main.height + '/' + scale; if (size !== s) { size = s; resize(); } T = m; for (const l of layers) { const c = L2[l]; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, c.canvas.width, c.canvas.height); } stage.on = { stand: L2.stand, marks: L2.marks, glow: L2.glow, top: main.getContext('2d'), k: scale }; },
+  layer(n) { const c = L2[n], k = scale; c.setTransform(T.a * k, 0, 0, T.d * k, T.e * k, T.f * k); return c; },
+  view: () => T,
   /** Trees and rocks without the piece of ground they are normally drawn with. */
   tiles() { let t = bare.get(G.tiles); if (!t) { t = G.map.wild ? S.makeTiles(G.pal, G.map.nature, true) : G.tiles; bare.set(G.tiles, t); } return t; },
   /** A wall is made by the shader, but it still has to cover what stands behind it. */
   wall(it) { const im = it.low ? G.tiles.low : G.tiles.wall, s = L2.stand; s.globalCompositeOperation = 'destination-out'; s.drawImage(im, it.x - 33, it.y - (it.low ? S.LOW : S.WH) - 1); s.globalCompositeOperation = 'source-over'; },
   /** Remembers how far down the picture the feet of this thing are. */
   base(it) {
-    let x, y, w = 60, h = 90; if (it.o && /^(stairs|up|page|herb)$/.test(it.o.kind)) return;
-    if (it.k === 0 || it.k === 11) { x = it.x; y = it.y + 16; w = it.k ? 40 : 66; h = it.k ? 30 : 70; } else { const o = it.o; [x, y] = S.iso(o.x, o.y); if (o.kind === 'house') { w = 170; h = 190; y += 14; } else if (it.k === 2) { w = Math.max(84, o.r * 270); h = Math.max(90, o.r * 260); } }
-    const c = L2.base, v = Math.max(0, Math.min(65535, Math.round((y + 4000) * 4))), k = T.a * 0.5; c.fillStyle = `rgb(${v >> 8},${v & 255},${Math.round((((x % 64) + 64) % 64) * 4) & 255})`; c.setTransform(1, 0, 0, 1, 0, 0); c.fillRect(Math.round((x - w / 2) * k + T.e * 0.5), Math.round((y - h) * k + T.f * 0.5), Math.round(w * k), Math.round((h + 14) * k));
+    let x, y, w = 60, h = 90; if (it.o && !it.o.gate && /^(stairs|up|page|herb)$/.test(it.o.kind)) return;
+    if (it.k === 0 || it.k === 11) { x = it.x; y = it.y + 16; w = it.k ? 40 : 66; h = it.k ? 30 : 70; } else { const o = it.o; [x, y] = S.iso(o.x, o.y); if (o.gate === 'door') { w = 150; h = 130; y += 22; } else if (o.gate || o.kind === 'way') { w = 120; h = 100; y += 16; } else if (o.kind === 'house') { w = 170; h = 190; y += 14; } else if (it.k === 2) { w = Math.max(84, o.r * 270); h = Math.max(90, o.r * 260); } }
+    const c = L2.base, v = Math.max(0, Math.min(65535, Math.round((y + 4000) * 4))), k = T.a * 0.5; c.fillStyle = `rgb(${v >> 8},${v & 255},${(Math.round((((x % 64) + 64) % 64) * 2) & 127) + (it.k === 0 || it.k === 11 || (it.o && it.o.kind === 'house') ? 128 : 0)})`; c.setTransform(1, 0, 0, 1, 0, 0); c.fillRect(Math.round((x - w / 2) * k + T.e * 0.5), Math.round((y - h) * k + T.f * 0.5), Math.round(w * k), Math.round((h + 14) * k));
   },
   render(lights, heroes) {
     stage.on = null; const m = G.map, W = now, Q = LEVELS[built], solid = m.wild || m.town ? 1 : 0, t = G.rt % 1000, zoom = T.a * scale; weather(m, dtNow);
     // the map as a small picture: what is there and what has been seen (fading in)
     if (mapKey !== m) { mapKey = m; mapBuf = new Uint8Array(m.w * m.h * 4); }
-    for (let i = 0; i < m.w * m.h; i++) { const e = G.edge[i], on = G.explored[i] && (m.tiles[i] || e); mapBuf[i * 4] = !on ? 0 : m.tiles[i] || solid ? 80 : e === 2 ? 160 : 255; mapBuf[i * 4 + 2] = m.road && m.road.has(i) ? 255 : 0; const a = mapBuf[i * 4 + 3], want = on ? 255 : 0; mapBuf[i * 4 + 3] = a + Math.sign(want - a) * Math.min(14, Math.abs(want - a)); }
+    for (let i = 0; i < m.w * m.h; i++) { const e = G.edge[i], on = G.explored[i] && (m.tiles[i] || e); mapBuf[i * 4] = solid ? 80 : !on ? 0 : m.tiles[i] ? 80 : e === 2 ? 160 : 255; mapBuf[i * 4 + 2] = m.road && m.road.has(i) ? (m.wild ? 128 : 255) : 0; const a = mapBuf[i * 4 + 3], want = on ? 255 : 0; mapBuf[i * 4 + 3] = a + Math.sign(want - a) * Math.min(14, Math.abs(want - a)); }
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindTexture(gl.TEXTURE_2D, tex.map); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, m.w, m.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, mapBuf);
     // heights around the camera, for shadows: walls in red, everybody who stands around in green
     const cx = (G.cam.x / 32 + G.cam.y / 16) / 2, cy = (G.cam.y / 16 - G.cam.x / 32) / 2, ox = Math.floor(cx) - HT / 2, oy = Math.floor(cy) - HT / 2, q = HS / HT; hx.globalCompositeOperation = 'source-over'; hx.fillStyle = '#000'; hx.fillRect(0, 0, HS, HS); hx.globalCompositeOperation = 'lighter';
@@ -128,9 +129,11 @@ const painter = {
     gl.bindTexture(gl.TEXTURE_2D, tex.hgt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, hc);
     for (const l of layers) { gl.bindTexture(gl.TEXTURE_2D, tex[l]); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, l !== 'base'); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, L2[l].canvas); }
     // lights: brightest and nearest first, because only the first ones throw shadows
-    const all = lights.filter((l) => l.add > 0 && l.a > 0.05).map((l) => { const s = (l.y + 24) / 16, d = l.x / 32; return { x: (s + d) / 2, y: (s - d) / 2, r: (l.r / 45) * 1.35, c: mute(lin(l.col, Math.min(1, l.a) * (0.35 + Math.min(1.1, l.add) * 0.7)), 0.66), w: (l.a * l.r) / (120 + Math.hypot(l.x - G.cam.x, (l.y - G.cam.y) * 1.6)) }; }), hero = all.shift();
-    if (hero) { hero.x += 0.55; hero.y += 0.55; hero.r *= 1.15; hero.c = hero.c.map((v) => v * 2.1); all.sort((a, b) => b.w - a.w); all.unshift(hero); } all.length = Math.min(all.length, Q.lights);
-    const uL = new Float32Array(NL * 4), uC = new Float32Array(NL * 4); all.forEach((l, i) => { uL.set([l.x, l.y, i ? 0.72 : 1.5, l.r], i * 4); uC.set([...l.c.map((v) => v * 1.9), l.r > 1.6 && i < Q.shadows ? 1 : 0], i * 4); });
+    const all = lights.filter((l) => l.add > 0 && l.a > 0.05).map((l) => { const s = (l.y + 24) / 16, d = l.x / 32; return { x: (s + d) / 2, y: (s - d) / 2, r: (l.r / 45) * 1.35, c: mute(lin(l.col, Math.min(1, l.a) * (0.35 + Math.min(1.1, l.add) * 0.7)), 0.66), brief: l.brief, w: (l.a * l.r * (l.brief ? 0.5 : 1)) / (120 + Math.hypot(l.x - G.cam.x, (l.y - G.cam.y) * 1.6)) }; }), hero = all.shift();
+    if (hero) { hero.x += 0.55; hero.y += 0.55; hero.r *= 1.15; hero.c = hero.c.map((v) => v * 1.75); all.sort((a, b) => b.w - a.w); all.unshift(hero); }
+    // whoever is about to drop off the list fades out first, and so do shadows: nothing may blink when a new light flares up
+    const edge = (n) => (all[n] ? all[n].w : 0), last = edge(Q.lights), lastS = edge(Q.shadows), soft = (l, i, e) => (!i || !e ? 1 : Math.min(1, (l.w / e - 1) * 2.5)); all.length = Math.min(all.length, Q.lights);
+    const uL = new Float32Array(NL * 4), uC = new Float32Array(NL * 4); all.forEach((l, i) => { const k = soft(l, i, last) * (l.brief ? 0.55 : 1) * 1.9; uL.set([l.x, l.y, i ? 0.72 : 1.9, l.r], i * 4); uC.set([...l.c.map((v) => v * k), l.r > 1.6 && !l.brief && i < Q.shadows ? soft(l, i, lastS) : 0], i * 4); });
     if (W.storm > 0.5) { nextBolt -= dtNow; if (nextBolt < 0) { bolt = G.settings.shake ? 1 : 0.4; nextBolt = 6 + Math.random() * 11; } } bolt *= Math.exp(-dtNow * 6.5); const fl = bolt > 0.02 ? bolt * (0.75 + 0.25 * Math.sin(t * 70)) : 0;
     const uWv = new Float32Array(16), wv = G.waves.slice(-4); wv.forEach((w, i) => uWv.set([w.x, w.y, w.t * w.sp, Math.min(0.4, (w.pow * 11) / PX) * Math.max(0, 1 - (w.t * w.sp) / w.r)], i * 4));
     const dark = G.event && G.event.kind === 'dark' ? 0.35 : G.ink > 0 ? 0.5 : 1, amb = W.ambc.map((v) => v * W.amb * dark * (solid ? 0.26 : 0.1) + fl * 0.05), sun = W.sunc.map((v, i) => v * W.sun * (m.town ? 0.75 : 1) * 0.62 + fl * [1.1, 1.25, 1.6][i]), dir = [0.62, -0.3, 0.72], dn = Math.hypot(...dir);
@@ -158,14 +161,14 @@ const painter = {
 
 // ---------------------------------------------------------------- how much of it this machine can do
 /** Automatic: starts high on computers and light on phones, then watches the clock. First fewer pixels, then the light version, then the plain picture. */
-const STEPS = [['high', 1], ['high', 0.8], ['high', 0.65], ['lite', 0.8], ['lite', 0.6], ['off', 1]];
-let step = 0, lastT = 0, sum = 0, cnt = 0, before = 0, rest = 90, hold = false, chosen = '';
+const STEPS = [['high', 1.9], ['high', 1.3], ['high', 0.9], ['lite', 0.9], ['lite', 0.55], ['off', 1]], FULL = { high: 3.7, lite: 0.9 }; // million pixels
+let step = 0, home = null, lastT = 0, sum = 0, cnt = 0, before = 0, rest = 90, hold = false, chosen = '';
 function off() { if (G.look) { G.look = null; stage.on = null; } if (cv) cv.style.display = 'none'; }
 function pace(t) {
   const d = t - lastT; lastT = t; if (d > 250 || d <= 0) return; dtNow = Math.min(0.05, d / 1000); if (!G.look || hold || document.hidden) return; if (rest > 0) { rest--; return; }
   sum += d; if (++cnt < 80) return; const ms = sum / cnt; sum = cnt = 0;
   if (before) { if (ms > before * 0.93) { step--; hold = true; } before = 0; if (hold) { rest = 60; return; } } // fewer pixels did not help, so the picture was not to blame
-  if (ms > 24 && step < STEPS.length - 1) { before = ms; step++; rest = 60; }
+  if (ms > 20.5 && step < STEPS.length - 1 && (step < STEPS.length - 2 || ms > 40)) { before = ms; step++; rest = 60; }
 }
 /** Called at the start of every frame: picks the painter, or none. */
 const styleOf = (m) => (m.wild || m.town ? -1 : Math.floor((Math.max(1, G.floor) - 1) / 9) % 5);
@@ -173,10 +176,13 @@ const styleOf = (m) => (m.wild || m.town ? -1 : Math.floor((Math.max(1, G.floor)
 function carve() { if (cutting) { if (!ready(cutting)) return; cutting = null; } const here = G.map ? styleOf(G.map) : -1, next = [here, 0, 1, 2, 3, 4].find((s) => !prog['GEO' + s]); if (next != null) cutting = make(['GEO' + next]); }
 function tick() {
   if (G.noGl || !gl) return off(); const want = G.settings.gfx || 'auto'; if (want !== chosen) { chosen = want; step = want === 'auto' && G.touch ? 3 : 0; hold = want !== 'auto'; before = sum = cnt = 0; rest = 90; }
-  pace(performance.now()); const [level, s] = want === 'auto' ? STEPS[step] : [want, want === 'lite' ? 0.8 : 1]; if (level === 'off') return off();
-  if (built !== level) { if (wait) { if (!ready(wait)) return; } off(); cutting = null; build(level); return; } if (wait) { if (!ready(wait)) return off(); wait = null; }
-  carve(); if (!G.map || !prog['GEO' + styleOf(G.map)]) return off();
-  scale = s; if (!G.look) { G.look = painter; cv.style.display = 'block'; }
+  pace(performance.now()); let [level, mp] = want === 'auto' ? STEPS[step] : [want, FULL[want]];
+  if (level === 'off') { if (want === 'off' || home !== G.map || !G.look) { home = G.map; return off(); } [level, mp] = STEPS[step - 1]; } else home = G.map; // the plain picture never comes in the middle of a place
+  // another quality: the picture so far stays until the new one is ready
+  if (aim !== level) { wait = cutting = null; if (kits[level]) { aim = built = level; prog = kits[level]; } else build(level); }
+  if (wait) { if (ready(wait)) wait = null; else if (!prog) return off(); }
+  if (!wait) carve(); if (!G.map || !prog['GEO' + styleOf(G.map)]) return off();
+  scale = Math.min(1, Math.sqrt((mp * 1e6) / Math.max(1, main.width * main.height))); if (!G.look) { G.look = painter; cv.style.display = 'block'; }
 }
 export function startLook() { main = document.getElementById('game'); open(); if (gl) { const want = G.settings.gfx || 'auto'; if (want !== 'off') build(want === 'auto' ? (window.matchMedia('(pointer: coarse)').matches ? 'lite' : 'high') : want); } G.eye = tick; }
 /** For testing: fixed weather, and lightning on demand. */

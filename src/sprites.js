@@ -47,7 +47,7 @@ function star(c, x, y, r, fill, stroke = INK, n = 4, rot = 0) {
 /** Soft additive glow. */
 /** While the painter (look.js) is at work, figures are drawn on a layer of their own. Rings on the ground, light and writing do not belong to the figure, so they go to other layers. */
 export const stage = { on: null };
-const via = (c, to) => { if (!stage.on || c !== stage.on.stand) return c; const d = stage.on[to]; d.setTransform(c.getTransform()); d.globalAlpha = to === 'top' ? 1 : c.globalAlpha; d.globalCompositeOperation = 'source-over'; return d; };
+const via = (c, to) => { if (!stage.on || c !== stage.on.stand) return c; const d = stage.on[to], t = c.getTransform(), k = to === 'top' ? 1 / stage.on.k : 1; d.setTransform(t.a * k, t.b * k, t.c * k, t.d * k, t.e * k, t.f * k); d.globalAlpha = to === 'top' ? 1 : c.globalAlpha; d.globalCompositeOperation = 'source-over'; return d; };
 export const under = (c) => via(c, 'marks'), over = (c) => via(c, 'top'), lit = (c) => via(c, 'glow');
 function glow(c, x, y, r, col, a = 0.5) {
   c = lit(c);
@@ -593,8 +593,8 @@ export function drawProp(c, p, t, G) {
       if (!p.used) { P(c, [0, -22, -3, -16, 0, -10, 3, -16], null, '#ffe14d', 1.8); glow(c, 0, -16, 20 + Math.sin(t * 4) * 3, '#ffd84d', 0.55); for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1; star(c, Math.cos(a) * 14, -18 + Math.sin(a * 1.3) * 10, 2, '#ffe9a0', null); } }
       else P(c, [0, -22, -3, -16, 0, -10, 3, -16], null, '#2a2c36', 1.8);
       break;
-    case 'stairs': PLACE.thing.stairs(c, t); break;
-    case 'up': // steps out of the floor, with daylight or torchlight falling down them
+    case 'stairs': if (p.gate === 'door') { drawDoor(c, p, t); break; } if (p.gate) { drawTrail(c, p, t); break; } PLACE.thing.stairs(c, t); break;
+    case 'up': if (p.gate) { if (p.home) drawWay(c, p, t); else drawTrail(c, p, t); break; } // steps out of the floor, with daylight or torchlight falling down them
       shadow(c, 20);
       for (let i = 0; i < 4; i++) { const y = -i * 6, w = 24 - i * 3; P(c, [-w, y - i * 2, 0, y - i * 2 + w / 2, 0, y - i * 2 + w / 2 - 6, -w, y - i * 2 - 6], '#4a4652', INK, 1.2); P(c, [0, y - i * 2 + w / 2, w, y - i * 2, w, y - i * 2 - 6, 0, y - i * 2 + w / 2 - 6], '#3a3642', INK, 1.2); P(c, [-w, y - i * 2 - 6, 0, y - i * 2 + w / 2 - 6, w, y - i * 2 - 6, 0, y - i * 2 - w / 2 - 6], shade('#7a7482', 0.8 + i * 0.12), INK, 1.2); }
       glow(c, 0, -34, 30 + Math.sin(t * 2) * 3, '#ffd9a0', 0.4);
@@ -676,6 +676,30 @@ export function drawRoad(c, x, y, h, stone) {
   c.globalAlpha = stone ? 0.5 : 0.62; P(c, [x, y, x + 32, y + 16, x, y + 32, x - 32, y + 16], stone ? '#3c3a3e' : '#5a4530', null);
   c.globalAlpha = 0.5; for (let i = 0; i < 3; i++) E(c, x - 15 + ((h >> (i * 4)) % 30), y + 10 + ((h >> (i * 5 + 2)) % 13), 3.2 - i * 0.6, 1.6, stone ? '#77747a' : '#8a7050', null);
   c.globalAlpha = 1;
+}
+/** Where a path leaves the clearing: two posts, a lantern and a board that points the way. */
+function drawTrail(c, p, t) {
+  const s = p.ax === 'x' ? 1 : -1, stone = p.way >= 2;
+  for (const k of [-1, 1]) { const x = 33 * s * k, y = 16.5 * k, h = k < 0 ? 46 : 25; E(c, x, y, 10, 4, 'rgba(0,0,0,0.35)', null); if (stone) { P(c, [x - 9, y + 3, x - 7, y - 8, x + 7, y - 8, x + 9, y + 3], '#5f656e'); P(c, [x - 6, y - 8, x - 5, y - 15, x + 5, y - 15, x + 6, y - 8], '#747b85'); } P(c, [x, y, x, y - h], null, INK, 9, false); P(c, [x, y, x, y - h], null, WOOD, 6, false); }
+  const x = -33 * s, y = -16.5, d = p.ax === 'y' ? -1 : 1; P(c, [x - d * 15, y - 42, x + d * 13, y - 42, x + d * 20, y - 36, x + d * 13, y - 30, x - d * 15, y - 30], '#7a5a3c', INK, 1.7); P(c, [x - 10, y - 36, x + 9, y - 36], null, '#4a3424', 1.6, false);
+  RR(c, x - 4, y - 28, 8, 10, 2, '#ffb84a'); glow(c, x, y - 23, 20 + Math.sin(t * 5) * 2, '#ffb040', 0.5);
+}
+/** The way into the dungeon below a land: 0 cellar, 1 grotto, 2 mine, 3 archive, 4 keep. The steps begin behind the door. */
+function drawDoor(c, p, t) {
+  const s = p.ax === 'x' ? 1 : -1, w = p.way, at = (u, h) => [u * 32 * s, u * 16 - h], Q = (l, f, o, lw) => P(c, l.flatMap(([u, h]) => at(u, h)), f, o, lw), out = s > 0 ? -1 : 1;
+  const [A, B, D] = [['#5c5348', '#74695a', '#463e36'], ['#4a5650', '#5d6b62', '#38423e'], ['#5e5a60', '#76727a', '#444048'], ['#5a6674', '#76838f', '#424c58'], ['#4e4a5e', '#676279', '#393546']][w], top = w === 4 ? 84 : 72;
+  E(c, 0, 4, 62, 24, 'rgba(0,0,0,0.35)', null);
+  if (w < 3) { c.beginPath(); c.ellipse(0, -18, 66, 62, 0, Math.PI, 0); c.lineTo(66, 0); c.lineTo(-66, -0); c.closePath(); c.fillStyle = w === 0 ? '#3e4a2c' : w === 1 ? '#30443a' : '#4a474c'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); }
+  Q([[-1.35, -2], [1.35, -2], [1.35, top], [-1.35, top]], A, INK, 2);
+  for (let r = 0; r < 6; r++) for (let i = 0; i < 5; i++) { const u = -1.35 + i * 0.54 + (r % 2 ? 0.27 : 0), v = Math.min(1.35, u + 0.5); if (u < 1.3) Q([[u, r * 12], [v, r * 12], [v, r * 12 + 10.5], [u, r * 12 + 10.5]], (r * 3 + i * 5) % 4 ? A : (r + i) % 2 ? B : D, 'rgba(10,8,14,0.55)', 1); }
+  Q([[-0.72, -2], [0.72, -2], [0.72, 40], [0.42, 53], [0, 58], [-0.42, 53], [-0.72, 40]], '#08070c', INK, 2.4);
+  for (let i = 0; i < 4; i++) { const h = 9 - i * 1.5, y = i * 7.5; Q([[-0.68 + i * 0.05, y], [0.68 - i * 0.05, y], [0.68 - i * 0.05, y + h * 0.5], [-0.68 + i * 0.05, y + h * 0.5]], `rgba(150,146,160,${0.5 - i * 0.12})`, null); }
+  for (const u of [-0.86, 0.86]) { Q([[u - 0.13, -3], [u + 0.13, -3], [u + 0.13, 44], [u - 0.13, 44]], w === 2 ? WOOD : B, INK, 1.7); const [x, y] = at(u, 47); P(c, [x, y + 9, x, y], null, INK, 4.5, false); E(c, x, y - 4 + Math.sin(t * 9 + u) * 0.6, 3.6, 6, '#ffb040', null); E(c, x, y - 3, 1.8, 3.4, '#fff0b0', null); glow(c, x, y - 4, 24 + Math.sin(t * 7 + u * 3) * 2, '#ff9a40', 0.5); }
+  if (w === 0) Q([[-1.5, top - 1], [1.5, top - 1], [1.5, top + 8], [-1.5, top + 8]], '#6a4c36', INK, 2);
+  if (w === 1) for (const [u, h, r] of [[-1.2, 74, 9], [-0.5, 80, 12], [0.4, 77, 10], [1.15, 72, 8]]) { const [x, y] = at(u, h); P(c, [x, y + 6, x, y - r * 0.6], null, '#d8c8b0', r * 0.5, false); E(c, x, y - r * 0.7, r, r * 0.6, '#8a4a98', INK, 1.5); glow(c, x, y - r * 0.7, r * 2, '#d07ad0', 0.3); }
+  if (w === 2) { Q([[-1.15, 54], [1.15, 54], [1.15, 64], [-1.15, 64]], WOOD, INK, 2); for (const u of [-0.25, 0.25]) { const a = at(u, 0); P(c, [a[0], a[1], a[0] - out * 26, a[1] + 13], null, '#9a9eaa', 2, false); } }
+  if (w === 3) { Q([[-1.6, top], [1.6, top], [1.6, top + 7], [-1.6, top + 7]], B, INK, 2); Q([[-1.55, top + 7], [1.55, top + 7], [0, top + 30]], A, INK, 2); const [x, y] = at(0, top + 14); E(c, x, y, 5, 4, '#c8a850', INK, 1.4); }
+  if (w === 4) { for (let i = 0; i < 5; i++) Q([[-1.4 + i * 0.6, top], [-1.05 + i * 0.6, top], [-1.05 + i * 0.6, top + 12], [-1.4 + i * 0.6, top + 12]], B, INK, 1.8); for (let i = -2; i <= 2; i++) Q([[i * 0.24 - 0.03, 40], [i * 0.24 + 0.03, 40], [i * 0.24 + 0.03, 55 - Math.abs(i) * 3], [i * 0.24 - 0.03, 55 - Math.abs(i) * 3]], '#8a8f9c', null); }
 }
 /** The way out into one of the five lands. The gap is two tiles wide and runs along p.ax. */
 function drawWay(c, p, t) {

@@ -411,8 +411,9 @@ export function enterFloor(f, from) {
   G.props = G.props.filter((p) => { if (p.kind === 'cage') { p.v = a * 2 + p.slot; p.who = 'v' + p.v; return story && !P.saved.includes(p.v); } return p.kind !== 'relic' || (story && P.q['relic' + a] === 0); });
   spawnCompany();
   for (const p of G.props) if (p.kind === 'chest' && f > 1 && rnd() < 0.28) p.cursed = 1;
-  if (map.exit) G.props.push({ kind: 'stairs', x: map.exit.x, y: map.exit.y });
-  if (map.up) G.props.push({ kind: 'up', x: map.up.x, y: map.up.y, home: (f - 1) % FLOORS_PER_ACT === 0 });
+  const gate = (g) => (g.ax ? { ax: g.ax, way: a, gate: g.door ? 'door' : 'path' } : {});
+  if (map.exit) G.props.push({ kind: 'stairs', x: map.exit.x, y: map.exit.y, ...gate(map.exit) });
+  if (map.up) G.props.push({ kind: 'up', x: map.up.x, y: map.up.y, home: (f - 1) % FLOORS_PER_ACT === 0, ...gate(map.up) });
   if (map.boss) { G.boss = mkBoss(map.boss.type, map.boss.x, map.boss.y); G.enemies.push(G.boss); }
   fate.start(eventOf(f), !map.boss && f > 2 && (f === 5 && !P.flags.thief || rnd() < 0.16)); if (f === 5) P.flags.thief = 1;
   arrive(f); const ev = G.event; if (ev) { const k = 'ev_' + (ev.kind === 'chase' && f > CAMPAIGN_FLOORS ? 'walk' : ev.kind); announce(tr(k), tr(k + '_d')); }
@@ -1999,8 +2000,8 @@ function prompt1() {
   const p = G.near; if (!p) return '';
   if (p.kind === 'well') return '🕳️ ' + tr(P.acts < 5 ? 'p_well0' : 'p_well');
   if (p.kind === 'way') return (p.locked ? '🔒' : WAYS[p.way].icon) + ' ' + L(WAYS[p.way].name) + ': ' + L(WILDS[p.way].name);
-  if (p.kind === 'stairs') return '⬇️ ' + tr('p_stairs');
-  if (p.kind === 'up') return p.home ? '🏠 ' + tr('p_portal') : '⬆️ ' + tr('p_up', { n: G.floor - 1 });
+  if (p.kind === 'stairs') return p.gate === 'door' ? '🚪 ' + tr('p_door') : p.gate ? '🥾 ' + tr('p_path') : '⬇️ ' + tr('p_stairs');
+  if (p.kind === 'up') return p.home ? '🏠 ' + tr('p_portal') : (p.gate ? '🥾 ' : '⬆️ ') + tr('p_up', { n: G.floor - 1 });
   if (p.kind === 'portal') return '🏠 ' + tr('p_portal');
   if (p.kind === 'cart') return '🛒 ' + tr(P.town ? 'p_cart0' : 'p_cart1');
   if (p.kind === 'board') return '📌 ' + tr('p_board');
@@ -2025,6 +2026,7 @@ function quest1() {
   if (G.props.some((p) => p.kind === 'light')) return tr('q_light');
   if (G.boss && !G.boss.dead) return tr('q_boss', { s: L(G.boss.def.short) });
   if (G.map.boss) return G.props.some((p) => p.kind === 'stairs') ? tr('q_stairs') : tr('q_home');
+  if (G.map.wild) return tr(G.map.exit && G.map.exit.door ? 'q_door' : 'q_path');
   return tr('q_stairs');
 }
 
@@ -2146,7 +2148,7 @@ function draw(dt) {
     const sx = (x - y) * 32, sy = (x + y) * 16;
     if (Math.abs(sx - G.cam.x) > hw || Math.abs(sy - G.cam.y) > hh) continue;
     const up = G.waves.length ? lift(G.waves, x + 0.5, y + 0.5) : 0;
-    if (m.tiles[i]) { if (look) { if (m.small && m.small.has(i)) list.push({ d: x + y + 1, k: 11, x: sx, y: sy - up, q: m.small.get(i) }); continue; } const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; c.drawImage(G.tiles.floor[h % 9 === 0 ? 2 : h % 13 === 0 ? 3 : G.floor && h % 37 === 0 ? 4 : G.floor && !m.wild && h % 43 === 0 ? 5 : (x + y) & 1], sx - 33, sy - 1 - up); if (up > 1) slab(c, sx, sy, up, slabCol); if (m.road && m.road.has(i)) S.drawRoad(c, sx, sy, h, P.town); }
+    if (m.tiles[i]) { if (look) { if (m.small && m.small.has(i)) list.push({ d: x + y + 1, k: 11, x: sx, y: sy - up, q: m.small.get(i) }); continue; } const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; c.drawImage(G.tiles.floor[h % 9 === 0 ? 2 : h % 13 === 0 ? 3 : G.floor && h % 37 === 0 ? 4 : G.floor && !m.wild && h % 43 === 0 ? 5 : (x + y) & 1], sx - 33, sy - 1 - up); if (up > 1) slab(c, sx, sy, up, slabCol); if (m.road && m.road.has(i)) S.drawRoad(c, sx, sy, h, !m.wild && P.town); }
     else if (G.edge[i]) list.push({ d: x + y + 1, k: 0, x: sx, y: sy - up * 0.6, low: G.edge[i] === 2, big: G.edge[i] === 3, tx: x, ty: y, torch: G.torch[i] });
     if (m.small && m.small.has(i)) list.push({ d: x + y + 1, k: 11, x: sx, y: sy - up, q: m.small.get(i) });
   }
@@ -2168,7 +2170,7 @@ function draw(dt) {
   }
   for (const f of G.fx) if (f.k === 'ring') { const [fx, fy] = S.iso(f.x, f.y), k = f.t / f.dur; c.globalAlpha = 1 - k; S.ell(c, fx, fy, f.r * 45 * (0.3 + 0.7 * k), f.r * 22.5 * (0.3 + 0.7 * k), null, f.color, 5); c.globalAlpha = 1; }
   for (const o of G.things) if (FLAT.has(o.kind)) drawThing(c, o, G, 0); else if (o.kind !== 'none') list.push({ d: o.x + o.y + (o.hat ? 0.05 : 0), k: 10, o });
-  for (const p of G.props) if (seen(p.x, p.y)) list.push({ d: p.x + p.y + (p.kind === 'stairs' || p.kind === 'up' ? -0.6 : 0), k: 1, o: p });
+  for (const p of G.props) if (seen(p.x, p.y)) list.push({ d: p.x + p.y + ((p.kind === 'stairs' || p.kind === 'up') && !p.gate ? -0.6 : 0), k: 1, o: p });
   for (const e of G.enemies) if (seen(e.x, e.y)) list.push({ d: e.x + e.y, k: 2, o: e });
   for (const f of G.fx) if (f.k === 'spike' || f.k === 'image') list.push({ d: f.x + f.y - (f.k === 'image' ? 0.05 : 0), k: f.k === 'spike' ? 8 : 9, o: f });
   for (const mn of G.minions) list.push({ d: mn.x + mn.y, k: 3, o: mn });
@@ -2217,7 +2219,7 @@ function draw(dt) {
       c.globalCompositeOperation = 'lighter'; c.strokeStyle = f.color || '#ffffff'; c.lineWidth = 11 * (1 - k * 0.5); c.lineCap = 'round'; c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.stroke(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     } else if (f.k === 'fall') { const [fx, fy] = S.iso(f.x, f.y), z = (1 - k) * 160; S.poly(c, [fx + z * 0.3, fy - z - 22, fx, fy - z], null, 'rgba(255,140,50,0.7)', 5, false); S.ell(c, fx, fy - z, 5, 5, f.color, '#ffe9a8', 1.5); }
   }
-  if (look) { gatherLights(); look.render(lights, heroes()); c = ctx; c.globalAlpha = 1; danger(c); c.setTransform(look.layer('stand').getTransform()); } else lighting(c);
+  if (look) { gatherLights(); look.render(lights, heroes()); c = ctx; c.globalAlpha = 1; danger(c); c.setTransform(look.view()); } else lighting(c);
   c.textAlign = 'center';
   for (const t of G.texts) {
     if (t.t < 0) continue;
@@ -2235,7 +2237,7 @@ function draw(dt) {
 let lcv = null, lctx = null;
 const LS = 0.5, lights = [], ZONE_COL = { bones: '#6a6250', water: '#2a5a86', steam: '#8aa090', goo: '#5a8a2a', soap: '#a8c8e8', petals: '#6a3a56' };
 const THING_LIGHT = { dance: ['#c9a8ff', 190], globe: ['#bfe4ff', 190], coil: ['#ffe86a', 150], cloud: ['#9be8ff', 90], bubble: ['#9be8ff', 200], clock: ['#9be8ff', 110], honey: ['#ffc040', 130], pot: ['#ffe0b0', 110], frog: ['#a8f0a0', 90], bridge: ['#ffd9a0', 120], plant: ['#7ad06a', 90] };
-const L_ = (ix, iy, r, col, a = 1, add = 1) => { lights.push({ x: ix, y: iy, r, col, a, add }); };
+const L_ = (ix, iy, r, col, a = 1, add = 1, brief = false) => { lights.push({ x: ix, y: iy, r, col, a, add, brief }); };
 function gatherLights() {
   lights.length = 0;
   const hw = W / 2 / G.zoom + 260, hh = H / 2 / G.zoom + 260, near = (x, y) => Math.abs(x - G.cam.x) < hw && Math.abs(y - G.cam.y) < hh;
@@ -2265,8 +2267,8 @@ function gatherLights() {
     switch (p.kind) {
       case 'portal': L_(x, y - 26, 210 + Math.sin(G.rt * 5) * 10, '#4ab0ff', 1, 1.6); break;
       case 'lamp': L_(x, y - 34, p.lit ? 300 * fl : 46, p.lit ? '#ffc870' : '#8a90c0', p.lit ? 1 : 0.6, p.lit ? 1.2 : 0.4); break;
-      case 'stairs': L_(x, y, 110, '#8a9aff', 0.6, 0.8); break;
-      case 'up': L_(x, y - 14, 100, '#ffd9a0', 0.55, 0.7); break;
+      case 'stairs': if (p.gate) L_(x, y - 30, 150, '#ffb060', 0.8, 0.9); else L_(x, y, 110, '#8a9aff', 0.6, 0.8); break;
+      case 'up': if (p.gate) L_(x, y - 34, 140, '#ffb060', 0.7, 0.9); else L_(x, y - 14, 100, '#ffd9a0', 0.55, 0.7); break;
       case 'shrine': if (!p.used) L_(x, y - 16, 150, '#ffd84d', 0.85, 1.2); break;
       case 'camp': L_(x, y - 14, p.used ? 90 : 240 * fl, '#ff9a48', p.used ? 0.4 : 1, 1.2); break;
       case 'page': L_(x, y - 20, 95, '#ffe0a0', 0.7, 0.8); break;
@@ -2296,7 +2298,7 @@ function gatherLights() {
   for (const z of G.zones) { const [x, y] = S.iso(z.x, z.y); L_(x, y, z.r * 62, z.vis === 'vines' ? '#5ad06a' : z.vis === 'marbles' || z.vis === 'smoke' ? '#aab2c2' : z.vis === 'ice' ? '#9be0ff' : ZONE_COL[z.vis] || '#ff7a2a', z.vis === 'smoke' ? 0.25 : 0.5, z.vis === 'stars' || z.vis === 'flames' ? 1.4 : 0.6); }
   for (const o of G.things) { const q = THING_LIGHT[o.kind]; if (q) { const [x, y] = S.iso(o.x, o.y); L_(x, y - 14, q[1], q[0], 0.55, 0.7); } }
   for (const w of G.warns) { const [x, y] = S.iso(w.x, w.y); L_(x, y, w.r * 70, '#ff3a2a', 0.3 + 0.4 * (w.t / w.delay), 1.2); }
-  for (const f of G.flashes) { const [x, y] = S.iso(f.x, f.y), k = 1 - f.t / f.dur; L_(x, y - 14, f.r * (0.6 + 0.4 * k), f.color, k, 2.2 * k); }
+  for (const f of G.flashes) { const [x, y] = S.iso(f.x, f.y), k = 1 - f.t / f.dur; L_(x, y - 14, f.r * (0.6 + 0.4 * k), f.color, k, 2.2 * k, true); }
 }
 function lighting(c) {
   gatherLights();
@@ -2597,6 +2599,7 @@ function advance(dt) {
 function background() { const now = performance.now(); if (now - drawnT < 200 || G.mode !== 'play' || !P) return; let dt = Math.min(0.5, (now - lastT) / 1000); lastT = now; while (dt > 0.001 && G.mode === 'play' && P) { advance(Math.min(0.05, dt)); dt -= 0.05; } }
 function frame(now) {
   requestAnimationFrame(frame);
+  if (now - lastT < 9.5 && now >= lastT) return; // a 144 Hz screen gets every second picture: twice the work would show nothing new
   const dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; drawnT = performance.now(); G.rt += dt;
   pollPads(dt); setMusic(tune());
   if (G.mode !== 'play' || !P) return;

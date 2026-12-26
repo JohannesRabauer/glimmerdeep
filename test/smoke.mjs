@@ -129,6 +129,7 @@ for (let floor = 1; floor <= 46; floor++) {
     for (const s of map.spawns) { ok(ENEMIES[s.type], 'spawn type ' + s.type); ok(r(s.x, s.y), 'spawn reachable, ' + at); ok(Math.hypot(s.x - map.start.x, s.y - map.start.y) > 2, 'no spawn on the start, ' + at); }
     const calm = (o, d) => ![...map.props, ...map.spawns].some((p) => Math.hypot(p.x - o.x, p.y - o.y) < d);
     if (map.exit) ok(calm(map.exit, 4.5), 'nothing happens near the stairs, ' + at);
+    if (map.wild) { ok(map.exit.ax && map.up.ax, 'no stairs in the open, ' + at); ok(!!map.exit.door === ((floor - 1) % 9 === 1), 'only the last stretch of a land ends at a door, ' + at); }
     ok(map.up && r(map.up.x, map.up.y) && calm(map.up, 1.8), 'a quiet way back up, ' + at); { const d = Math.hypot(map.up.x - map.start.x, map.up.y - map.start.y); ok(d > 1.75 && d < 4.5, 'the way up is near the start, not on it, ' + at); }
     for (const p of map.props) ok(r(p.x, p.y), p.kind + ' reachable, ' + at);
     ok(map.props.filter((p) => p.kind === 'page').length === 1, 'one dream page spot, ' + at);

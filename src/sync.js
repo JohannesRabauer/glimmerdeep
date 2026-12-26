@@ -11,7 +11,7 @@ import { NPCS } from './story.js';
 import { getLang, pick, mixed } from './i18n.js';
 import * as net from './net.js';
 
-export const VERSION = 1; // goes up whenever two versions of the game would no longer understand each other
+export const VERSION = 2; // goes up whenever two versions of the game would no longer understand each other
 export const MOST = 4;
 const RATE = 1 / 15, AROUND = 19, WAIT = 60, own = Object.hasOwn;
 
