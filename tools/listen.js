@@ -1,0 +1,13 @@
+// Calculates every sound without playing it and lists how loud and how high it is, and draws them. Open the game with ?debug and import this file.
+const A = await import('/src/audio.js'), { THROATS } = await import('/src/voices.js'), { SKILL, WEAPON, BODY } = await import('/src/clangour.js');
+const OLD = { hit: -27, tick: -36, slam: -22, thud: -28, break: -27, freeze: -27, shatter: -24, crit: -22.5, shoot: -31, swing: -32, poof: -29, hurt: -27, quake: -19, roar: -19, paw: -26, gust: -26, inhale: -28, raise: -25, order: -25, wail: -25, thunder: -21, ice: -25, clang: -26, boss: -18, skill: -30 };
+export const NAMES = [...THROATS.flatMap((t) => (t.startsWith('h_') ? ['ho', 'big', 'ow', 'ouch', 'dead'].map((a) => `h.${t.slice(2)}.${a}`) : ['see', 'atk', 'hurt', 'die'].map((a) => `v.${t}.${a}`))), ...Object.keys(SKILL).map((k) => 's.' + k), ...Object.keys(WEAPON).map((k) => 'w.' + k), ...Object.keys(BODY).map((k) => 'b.' + k), ...Object.keys(OLD)];
+export async function measure(name) {
+  const ctx = new OfflineAudioContext(1, 44100 * 2.6, 44100), h = A.audioInto(ctx); try { h.go(name); } finally { h.end(); } const d = (await ctx.startRendering()).getChannelData(0); let peak = 0, best = 0, cross = 0, bad = 0, end = 0;
+  for (let i = 0; i < d.length; i++) { if (!Number.isFinite(d[i])) bad++; const v = Math.abs(d[i]); if (v > peak) peak = v; if (v > 0.004) end = i; } const n = 4410; for (let i = 0; i + n < d.length; i += n / 2) { let s = 0; for (let q = 0; q < n; q++) s += d[i + q] ** 2; best = Math.max(best, Math.sqrt(s / n)); } for (let i = 1; i < end; i++) if (d[i - 1] < 0 !== d[i] < 0) cross++;
+  return { name, peak: +peak.toFixed(3), loud: +(20 * Math.log10(best + 1e-6)).toFixed(1), hz: Math.round(cross / 2 / Math.max(0.05, end / 44100)), secs: +(end / 44100).toFixed(2), bad };
+}
+/** How loud each kind should be (decibels, loudest tenth of a second); an ordinary hit has about -25. */
+const WANT = (n) => { if (OLD[n]) return OLD[n]; const [k, a, b] = n.split('.'); return k === 's' ? -23 : k === 'w' ? -30 : k === 'b' ? -31 : k === 'h' ? { ho: -31, big: -27, ow: -27, ouch: -24, dead: -23 }[b] : /ratqueen|knollo|crabking|kleckso|king/.test(a) ? { see: -18, atk: -21, hurt: -25, die: -17 }[b] : { see: -26, atk: -25.5, hurt: -29, die: -24 }[b]; };
+/** Works out the table for src/levels.js. Needs an empty table to start from. */
+export async function levels() { const out = {}; for (const n of NAMES) { let s = 0; for (let i = 0; i < 2; i++) s += (await measure(n)).loud / 2; out[n] = +Math.min(24, 10 ** ((WANT(n) - s) / 20)).toFixed(2); } return 'export const LEVEL = ' + JSON.stringify(out) + ';\n'; }

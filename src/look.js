@@ -4,6 +4,7 @@ import { G } from './game.js';
 import * as S from './sprites.js';
 import { stage } from './sprites.js';
 import * as GLSL from './shaders.js';
+import { weatherSound, thunder } from './audio.js';
 const { PX, HT, NL } = GLSL, HS = 256;
 
 // ---------------------------------------------------------------- weather
@@ -35,7 +36,9 @@ const TOWNS = [['rain', 'dusk', 'clear', 'fog'], ['clear', 'snow', 'dust', 'driz
 const now = {}; let place = null, spell = 0, order = 0, fixed = null;
 /** Which weather a place has right now. The two stretches of a land start with different skies, and after a few minutes the next front comes in. */
 function skyOf(m) { const act = Math.floor((Math.max(1, G.floor || 1) - 1) / 9) % 5; if (fixed && (m.wild || m.town)) return SKIES[fixed]; if (m.yard) return SKIES.dusk; const l = m.town ? TOWNS[m.which || 0] : m.wild ? LANDS[act] : null; return l ? SKIES[l[(order + (m.wild ? (G.floor - 1) % 9 : 0)) % l.length]] : HALLS[act]; }
+let airT = 0;
 function weather(m, dt) {
+  if ((airT -= dt) < 0) { airT = 0.4; const out = m.wild || m.town || m.yard; weatherSound({ rain: now.rain || 0, wind: out && now.wind ? Math.min(1, Math.hypot(...now.wind) * 1.7 + (now.storm || 0) * 0.3) : 0, drip: now.drip || 0, fire: (now.ember || 0) * 0.6 + (m.town ? 0.25 : 0), room: out ? 0.05 : 0.26 }); }
   const fresh = place !== m; if (fresh) { place = m; spell = 150 + Math.random() * 90; order = m.town ? Math.floor(Math.random() * 4) : 0; } else if ((spell -= dt) < 0) { spell = 150 + Math.random() * 90; order++; }
   const want = { ...CALM, ...skyOf(m) };
   for (const k in want) { const slow = k === 'cover' ? 40 : k === 'wet' ? 16 : 6, q = fresh || now[k] == null ? 1 : 1 - Math.exp(-dt / slow); now[k] = Array.isArray(want[k]) ? want[k].map((v, i) => (fresh || !now[k] ? v : now[k][i] + (v - now[k][i]) * q)) : fresh || now[k] == null ? want[k] : now[k] + (want[k] - now[k]) * q; }
@@ -49,6 +52,8 @@ const LEVELS = {
 };
 const NAMES = ['GEO-1', 'LIT', 'MASK', 'BLUR', 'REF', 'VOL', 'DOWN', 'FIN', 'SKY', 'RING'], layers = ['marks', 'stand', 'glow', 'base'];
 let gl, cv, main, cutting = null, prog = null, kits = {}, built = '', aim = '', wait = null, tex = {}, fb = {}, size = '', scale = 1, T, bolt = 0, nextBolt = 6, dtNow = 0.016, broken = 0;
+/** Where light stops getting brighter: [ground from, how hard, figures from, how hard]; what lies over figures: [effects on them, effects as a whole, haze and bloom on them]. */
+const TUNE = { knee: [0.2, 3.4, 0.12, 3.8], glow: [0.18, 0.7, 0.15] };
 const L2 = {}; let hc, hx, mapBuf, mapKey;
 function open() {
   cv = document.createElement('canvas'); cv.id = 'look'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none'; main.before(cv);
@@ -134,10 +139,10 @@ const painter = {
     // whoever is about to drop off the list fades out first, and so do shadows: nothing may blink when a new light flares up
     const edge = (n) => (all[n] ? all[n].w : 0), last = edge(Q.lights), lastS = edge(Q.shadows), soft = (l, i, e) => (!i || !e ? 1 : Math.min(1, (l.w / e - 1) * 2.5)); all.length = Math.min(all.length, Q.lights);
     const uL = new Float32Array(NL * 4), uC = new Float32Array(NL * 4); all.forEach((l, i) => { const k = soft(l, i, last) * (l.brief ? 0.55 : 1) * 1.9; uL.set([l.x, l.y, i ? 0.72 : 1.9, l.r], i * 4); uC.set([...l.c.map((v) => v * k), l.r > 1.6 && !l.brief && i < Q.shadows ? soft(l, i, lastS) : 0], i * 4); });
-    if (W.storm > 0.5) { nextBolt -= dtNow; if (nextBolt < 0) { bolt = G.settings.shake ? 1 : 0.4; nextBolt = 6 + Math.random() * 11; } } bolt *= Math.exp(-dtNow * 6.5); const fl = bolt > 0.02 ? bolt * (0.75 + 0.25 * Math.sin(t * 70)) : 0;
+    if (W.storm > 0.5) { nextBolt -= dtNow; if (nextBolt < 0) { bolt = G.settings.shake ? 1 : 0.4; thunder(0.45 + Math.random() * 0.55); nextBolt = 6 + Math.random() * 11; } } bolt *= Math.exp(-dtNow * 6.5); const fl = bolt > 0.02 ? bolt * (0.75 + 0.25 * Math.sin(t * 70)) : 0;
     const uWv = new Float32Array(16), wv = G.waves.slice(-4); wv.forEach((w, i) => uWv.set([w.x, w.y, w.t * w.sp, Math.min(0.4, (w.pow * 11) / PX) * Math.max(0, 1 - (w.t * w.sp) / w.r)], i * 4));
     const dark = G.event && G.event.kind === 'dark' ? 0.35 : G.ink > 0 ? 0.5 : 1, amb = W.ambc.map((v) => v * W.amb * dark * (solid ? 0.26 : 0.1) + fl * 0.05), sun = W.sunc.map((v, i) => v * W.sun * (m.town ? 0.75 : 1) * 0.62 + fl * [1.1, 1.25, 1.6][i]), dir = [0.62, -0.3, 0.72], dn = Math.hypot(...dir);
-    const com = { uRes: [cv.width, cv.height], uView: [T.e * scale, T.f * scale, zoom], uT: t, uOrg: [ox, oy], uMapS: [m.w, m.h], uN: all.length, uL, uC, uWn: wv.length, uWv, uSolid: solid, uAmb: amb, uDir: dir.map((v) => v / dn), uDirCol: sun, uWet: W.wet, uCover: solid ? W.cover : 0, uCloud: W.cloud, uWind: W.wind, uNat: solid ? NATURE[m.nature] || 1 : 0, uLight: solid ? 2 - 1.15 * W.cover : 2.3, uFog: W.fog * (solid ? 0.75 : 1), uBloom: W.bloom, uExp: 1.5, uSat: 0.94, uCool: W.cool, uWarm: W.warm, uFlash: fl, uGrey: heroes.every((h) => h.dead) ? 1 : 0, uCold: Math.min(1, G.cold || 0), uF: mute(lin(G.pal.f1, 0.42), 0.42), uW: mute(lin(G.pal.wt, 0.95), 0.4), uCam: [G.cam.x, G.cam.y], uSpan: [cv.width / zoom + 90, cv.height / zoom + 330], uTint: [1, 1, 1], uPower: 1 };
+    const com = { uRes: [cv.width, cv.height], uView: [T.e * scale, T.f * scale, zoom], uT: t, uOrg: [ox, oy], uMapS: [m.w, m.h], uN: all.length, uL, uC, uWn: wv.length, uWv, uSolid: solid, uAmb: amb, uDir: dir.map((v) => v / dn), uDirCol: sun, uWet: W.wet, uCover: solid ? W.cover : 0, uCloud: W.cloud, uWind: W.wind, uNat: solid ? NATURE[m.nature] || 1 : 0, uLight: solid ? 2 - 1.15 * W.cover : 2.3, uFog: W.fog * (solid ? 0.75 : 1), uBloom: W.bloom, uExp: 1.5, uSat: 0.94, uCool: W.cool, uWarm: W.warm, uFlash: fl, uGrey: heroes.every((h) => h.dead) ? 1 : 0, uCold: Math.min(1, G.cold || 0), uF: mute(lin(G.pal.f1, 0.42), 0.42), uW: mute(lin(G.pal.wt, 0.95), 0.4), uCam: [G.cam.x, G.cam.y], uSpan: [cv.width / zoom + 90, cv.height / zoom + 330], uTint: [1, 1, 1], uPower: 1, uKnee: TUNE.knee, uGlow: TUNE.glow };
     const map = { tMap: tex.map, tHgt: tex.hgt }, area = (com.uSpan[0] * com.uSpan[1]) / 1e6; gl.disable(gl.BLEND);
     /** Sky things of one kind: how many, and how they are painted. */
     const sky = (prg, out, kind, mode, n, tint, power = 1) => { n = Math.min(6000, Math.round(n * area * Q.drops)); if (n > 0) pass(prg, out, { ...com, uKind: kind, uMode: mode, uTint: tint, uPower: power }, { ...map, tNor: fb.lit.t[1] }, n); };
@@ -155,7 +160,7 @@ const painter = {
     gl.disable(gl.BLEND);
     { const v = fb.vol, s = v.w / cv.width, o = { uPx: [1 / v.w, 1 / v.h], uK: 0 }; pass('VOL', v, { ...com, uRes: [v.w, v.h], uView: com.uView.map((x) => x * s) }, { ...map, tNor: fb.lit.t[1] }); pass('DOWN', fb.volb, o, { tA: v.t[0] }); pass('DOWN', v, o, { tA: fb.volb.t[0] }); }
     let src = fb.ref; for (let i = 1; i <= 4; i++) { const b = fb['b' + i]; pass('DOWN', b, { uPx: [1 / b.w, 1 / b.h], uK: i === 1 ? 0.35 : 0 }, { tA: src.t[0] }); src = b; }
-    pass('FIN', null, com, { tA: fb.ref.t[0], tV: fb.vol.t[0], tB1: fb.b1.t[0], tB2: fb.b2.t[0], tB3: fb.b3.t[0], tB4: fb.b4.t[0] });
+    pass('FIN', null, com, { tA: fb.ref.t[0], tNor: fb.lit.t[1], tV: fb.vol.t[0], tB1: fb.b1.t[0], tB2: fb.b2.t[0], tB3: fb.b3.t[0], tB4: fb.b4.t[0] });
   },
 };
 
@@ -186,4 +191,4 @@ function tick() {
 }
 export function startLook() { main = document.getElementById('game'); open(); if (gl) { const want = G.settings.gfx || 'auto'; if (want !== 'off') build(want === 'auto' ? (window.matchMedia('(pointer: coarse)').matches ? 'lite' : 'high') : want); } G.eye = tick; }
 /** For testing: fixed weather, and lightning on demand. */
-export const lookTest = { sky: (n) => { fixed = n; place = null; }, bolt: (v) => { bolt = v; }, finish: (out) => { gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null); if (out) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4)); else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }, prof: (on) => { const p = prof; prof = on ? {} : null; return p; }, info: () => ({ built, scale, step, wait: !!wait, stone: prog && Object.keys(prog).filter((k) => /GEO/.test(k)).join(' '), noGl: !!G.noGl, on: !!G.look }), W: now };
+export const lookTest = { TUNE, sky: (n) => { fixed = n; place = null; }, bolt: (v) => { bolt = v; }, finish: (out) => { gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null); if (out) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4)); else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }, prof: (on) => { const p = prof; prof = on ? {} : null; return p; }, info: () => ({ built, scale, step, wait: !!wait, stone: prog && Object.keys(prog).filter((k) => /GEO/.test(k)).join(' '), noGl: !!G.noGl, on: !!G.look }), W: now };

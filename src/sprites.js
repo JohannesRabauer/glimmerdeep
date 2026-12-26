@@ -50,7 +50,7 @@ export const stage = { on: null };
 const via = (c, to) => { if (!stage.on || c !== stage.on.stand) return c; const d = stage.on[to], t = c.getTransform(), k = to === 'top' ? 1 / stage.on.k : 1; d.setTransform(t.a * k, t.b * k, t.c * k, t.d * k, t.e * k, t.f * k); d.globalAlpha = to === 'top' ? 1 : c.globalAlpha; d.globalCompositeOperation = 'source-over'; return d; };
 export const under = (c) => via(c, 'marks'), over = (c) => via(c, 'top'), lit = (c) => via(c, 'glow');
 function glow(c, x, y, r, col, a = 0.5) {
-  c = lit(c);
+  c = lit(c); if (stage.on && stage.on.hear && c === stage.on.glow) stage.on.hear(c, x, y, r, col, a);
   const g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
   const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter';

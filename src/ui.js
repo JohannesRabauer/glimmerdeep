@@ -16,6 +16,7 @@ import { BTN, BTN_NAME } from './pads.js';
 import { cloud, guest } from './cloud.js';
 import { legendOf } from './relics.js';
 import { readCode, showCode } from './net.js';
+import { sign, hasGlyph } from './glyphs.js';
 
 let A;
 const pic = (it, c = 'pic') => `<img class="${c}" src="${itemIcon(it)}" alt="">`, slotPic = (s, cls) => pic({ slot: s, base: 0, rar: 0, cls }, 'pic inl');
@@ -38,7 +39,7 @@ const pct = (v) => Math.max(0, Math.min(100, v * 100)).toFixed(1) + '%';
 export const ui = {
   dirty: true,
   blocking: () => !!(panel || dlg || st || sleeping || mini.active()),
-  toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); },
+  toast(msg, id) { const t = $('toast'); t.textContent = msg; if (id) t.insertAdjacentHTML('afterbegin', sign(id) + ' '); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); },
   banner(title, sub) { const b = $('banner'); b.children[0].textContent = title; b.children[1].textContent = sub || ''; b.classList.remove('run'); void b.offsetWidth; b.classList.add('run'); },
   loot(item, nr) {
     const P = A.getP(), better = isBetter(item, P);
@@ -192,19 +193,20 @@ function tickFilm(dt) {
 }
 /** Paints the scene as often as the screen can show it. */
 function reel() { if (!st) { reeling = false; return; } if (reeling === (reeling = true)) return; const go = () => { if (!st) { reeling = false; return; } requestAnimationFrame(go); paintStory(); }; requestAnimationFrame(go); }
+/** How much light the pictures get: the setting for the game counts here too. */
+const gfx = () => { const v = A.G.settings.gfx || 'auto'; return v === 'auto' && window.matchMedia('(pointer: coarse)').matches ? 'lite' : v; };
 function paintStory() {
-  const P = A.getP(); if (!P) return; const p = st.pages[st.i], more = { cls: P.cls, gear: P.equip }, t = sceneT + Math.min(0.2, (performance.now() - lastA) / 1000);
+  const P = A.getP(); if (!P) return; const p = st.pages[st.i], more = { cls: P.cls, gear: P.equip, gfx: gfx() }, t = sceneT + Math.min(0.2, (performance.now() - lastA) / 1000);
   paintScene($('storyArt'), p.scene, t, p.film ? { ...p, ...more, crew: A.crew(), who: L(CLASSES[P.cls].name), calm: !A.G.settings.shake } : { ...more, lights: p.lights, close: p.close });
 }
 function endStory() { if (!st) return; const cb = st.cb; st = null; $('story').hidden = true; if (cb) cb(); next(); }
 function nextStory() { const len = L(st.pages[st.i]).length; if (typed < len) { typed = len; return typeOn(); } sfx('ui'); if (++st.i >= st.pages.length) endStory(); else showStory(); }
 
 // ------------------------------------------------------------------ hud
-const BUFF_ICON = { shrine: '🔥', rest: '🏕️', carpet: '🟥', tea: '🫖' }, FORM_ICON = { fox: '🦊', panda: '🐼', bone: '💀' };
-const buffIcon = (b, h) => (b.id === 'form' ? FORM_ICON[b.form] : BUFF_ICON[b.id] || (skillOf(h.cls, b.id) || {}).icon) || '✨';
+const buffIcon = (b) => { const id = b.id === 'form' ? b.form : b.id; return sign(hasGlyph(id) ? id : 'spark'); };
 /** The first minutes: what to do next, ticked off for a moment once it was done. */
 let hintId = null, hintT = 0;
-const hintText = (id, dev) => { const k = 'h_' + id + '_' + dev, s = tr(k); return (s === k ? tr('h_' + id) : s).replace('{s}', (A.eff(0) || {}).icon || ''); };
+const hintText = (id, dev) => { const k = 'h_' + id + '_' + dev, s = tr(k); return (s === k ? tr('h_' + id) : s).replace('{s}', A.eff(0) ? sign(A.eff(0).id) : ''); };
 function showHint() {
   const h = ui.blocking() ? null : A.hint(), id = h && h[0], el = $('hint'), now = performance.now();
   if (hintId && id !== hintId && !ui.blocking()) { if (!hintT) { hintT = now; el.classList.add('ok'); } if (now - hintT < 900) return; }
@@ -219,7 +221,7 @@ function hud(G, P, M) {
   set($('lvl'), 'text', tr('level', { n: P.level })); set($('gold'), 'text', '🪙 ' + P.gold);
   const btns = $('actions').querySelectorAll('.sk');
   for (let i = 0; i < 4; i++) {
-    const s = A.eff(i), b = btns[i], rank = s && P.ranks[i], it = s ? s.icon : '🔒'; if (cache.get('ski' + i) !== it) { cache.set('ski' + i, it); b.children[0].textContent = it; b.title = s ? L(s.name) : ''; }
+    const s = A.eff(i), b = btns[i], rank = s && P.ranks[i], it = s ? s.id : 'lock'; if (cache.get('ski' + i) !== it) { cache.set('ski' + i, it); b.children[0].innerHTML = sign(it); b.title = s ? L(s.name) : ''; }
     set(b.children[1], 'height', rank ? pct(P.cds[i] / (s.cd * (1 - P.s.cdr / 100))) : '0%');
     const cls = 'sk' + (!rank ? ' locked' : P.res < s.cost ? ' poor' : '') + (!G.floor ? ' off' : '');
     if (cache.get('skc' + i) !== cls) { cache.set('skc' + i, cls); b.className = cls; }
@@ -270,7 +272,7 @@ function plate(n, G, h) {
   put('orb', p.orb, 'className', 'porb hp' + (!h.dead && h.hp < h.maxHp * 0.35 ? ' low' : ''));
   put('hp', p.hp, 'height', pct(h.hp / h.maxHp)); put('hpT', p.hpT, 'textContent', String(Math.ceil(h.hp))); put('res', p.res, 'height', pct(h.res / h.maxRes)); put('xp', p.xp, 'width', pct(h.xp / xpNeed(h.level)));
   for (let i = 0; i < 4; i++) A.as(second, () => {
-    const s = A.eff(i), r = s && h.ranks[i], b = p.sk[i]; put('ic' + i, b.children[0], 'textContent', s ? s.icon : '🔒'); put('ti' + i, b, 'title', s ? L(s.name) : '');
+    const s = A.eff(i), r = s && h.ranks[i], b = p.sk[i]; put('ic' + i, b.children[0], 'innerHTML', sign(s ? s.id : 'lock')); put('ti' + i, b, 'title', s ? L(s.name) : '');
     put('cd' + i, b.children[1], 'height', r ? pct(h.cds[i] / (s.cd * (1 - h.s.cdr / 100))) : '0%');
     put('sc' + i, b, 'className', 'ps' + (!r ? ' locked' : h.res < s.cost ? ' poor' : '') + (!G.floor ? ' off' : ''));
     const horde = r && s.horde ? A.hordeCount() + '/' + A.hordeMax() : ''; if (p.was.get('n' + i) !== horde) { p.was.set('n' + i, horde); b.dataset.n = horde; }
@@ -415,21 +417,21 @@ const PANELS = {
     const plus = (a) => `<button class="btn go plus" data-act="${a}" aria-label="${tr('rank_up')}">+</button>`, pips = (r, m) => `<span class="pips">${Array.from({ length: m }, (_, i) => `<i${i < r ? ' class="on"' : ''}></i>`).join('')}</span>`;
     const slots = P.load.map((id, i) => {
       const s = id && P.ranks[i] ? A.effOf(id) : null, r = P.ranks[i], n = s && runeOn(P, id);
-      if (!s) return `<div class="sslot dim"><span class="ring"><span>🔒</span></span><small>${tr('locked', { n: SLOT_LEVEL[i] })}</small></div>`;
-      return `<div class="sslot${skSlot === i ? ' on' : ''}"><button class="sbig" data-act="slot:${i}"><span class="ring" style="--p:${r / MAX_RANK * 100}%"><span>${s.icon}</span><kbd>${keys[i]}</kbd>${n ? `<i class="gem g${n}"></i>` : ''}</span><b>${shy(L(s.name))}</b><small>${tr('rank', { n: r, m: MAX_RANK })}</small></button>${P.points > 0 && r < MAX_RANK ? plus('rank:' + i) : ''}</div>`;
+      if (!s) return `<div class="sslot dim"><span class="ring"><span>${sign('lock')}</span></span><small>${tr('locked', { n: SLOT_LEVEL[i] })}</small></div>`;
+      return `<div class="sslot${skSlot === i ? ' on' : ''}"><button class="sbig" data-act="slot:${i}"><span class="ring" style="--p:${r / MAX_RANK * 100}%"><span>${sign(s.id)}</span><kbd>${keys[i]}</kbd>${n ? `<i class="gem g${n}"></i>` : ''}</span><b>${shy(L(s.name))}</b><small>${tr('rank', { n: r, m: MAX_RANK })}</small></button>${P.points > 0 && r < MAX_RANK ? plus('rank:' + i) : ''}</div>`;
     }).join('');
-    const lamps = all.map((s, i) => { const at = slotAt(s.id), n = runeOn(P, s.id), news = fresh(s.unlock) || RUNES[s.id].some((r, k) => fresh(runeLevel(s, k + 1))); return `<button class="lamp${skPas == null && s.id === skSel ? ' on' : ''}${open(s) ? ' lit' : ''}${at >= 0 ? ' in' : ''}" style="${at100(LAMPS[i])}" data-act="skill:${s.id}"><span class="glass">${s.icon}${at >= 0 ? `<kbd>${keys[at]}</kbd>` : ''}${n ? `<i class="gem g${n}"></i>` : ''}${news ? '<i class="dot"></i>' : ''}</span><b>${shy(L(s.name))}</b>${open(s) ? '' : `<small>${tr('level', { n: s.unlock })}</small>`}</button>`; }).join('');
-    const roots = PASSIVES[P.cls].map((q, j) => `<div class="root${skPas === j ? ' on' : ''}${P.pas[j] ? ' lit' : ''}" style="${at100(ROOTS[j])}"><button data-act="trait:${j}"><span class="stone">${q.icon}</span><b>${shy(L(q.name))}</b>${pips(P.pas[j], PASSIVE_MAX)}</button>${P.points > 0 && P.pas[j] < PASSIVE_MAX ? plus('pas:' + j) : ''}</div>`).join('');
+    const lamps = all.map((s, i) => { const at = slotAt(s.id), n = runeOn(P, s.id), news = fresh(s.unlock) || RUNES[s.id].some((r, k) => fresh(runeLevel(s, k + 1))); return `<button class="lamp${skPas == null && s.id === skSel ? ' on' : ''}${open(s) ? ' lit' : ''}${at >= 0 ? ' in' : ''}" style="${at100(LAMPS[i])}" data-act="skill:${s.id}"><span class="glass">${sign(s.id)}${at >= 0 ? `<kbd>${keys[at]}</kbd>` : ''}${n ? `<i class="gem g${n}"></i>` : ''}${news ? '<i class="dot"></i>' : ''}</span><b>${shy(L(s.name))}</b>${open(s) ? '' : `<small>${tr('level', { n: s.unlock })}</small>`}</button>`; }).join('');
+    const roots = PASSIVES[P.cls].map((q, j) => `<div class="root${skPas === j ? ' on' : ''}${P.pas[j] ? ' lit' : ''}" style="${at100(ROOTS[j])}"><button data-act="trait:${j}"><span class="stone">${sign(P.cls + j)}</span><b>${shy(L(q.name))}</b>${pips(P.pas[j], PASSIVE_MAX)}</button>${P.points > 0 && P.pas[j] < PASSIVE_MAX ? plus('pas:' + j) : ''}</div>`).join('');
     let side;
     if (skPas != null) {
       const q = PASSIVES[P.cls][skPas], r = P.pas[skPas];
-      side = `<div class="skhead"><span class="stone big">${q.icon}</span><div><b>${L(q.name)}</b><small>${tr('trait')} · ${tr('rank', { n: r, m: PASSIVE_MAX })}</small>${pips(r, PASSIVE_MAX)}</div></div><p class="skdesc">${L(q.desc)}</p>${r < PASSIVE_MAX ? `<button class="btn go wide" data-act="pas:${skPas}:up"${P.points > 0 ? '' : ' disabled'}>${tr(P.points > 0 ? 'rank_up' : 'no_points')}</button>` : `<p class="onkey">✓ ${tr('rank_max')}</p>`}`;
+      side = `<div class="skhead"><span class="stone big">${sign(P.cls + skPas)}</span><div><b>${L(q.name)}</b><small>${tr('trait')} · ${tr('rank', { n: r, m: PASSIVE_MAX })}</small>${pips(r, PASSIVE_MAX)}</div></div><p class="skdesc">${L(q.desc)}</p>${r < PASSIVE_MAX ? `<button class="btn go wide" data-act="pas:${skPas}:up"${P.points > 0 ? '' : ' disabled'}>${tr(P.points > 0 ? 'rank_up' : 'no_points')}</button>` : `<p class="onkey">✓ ${tr('rank_max')}</p>`}`;
     } else {
       const s0 = all.find((s) => s.id === skSel), s = A.effOf(skSel), at = slotAt(skSel), n = runeOn(P, skSel), look = skLook ?? n;
       const lv = (k) => (k ? runeLevel(s0, k) : s0.unlock), ok = (k) => P.level >= Math.max(lv(k), s0.unlock), name = (k) => (k ? L(RUNES[skSel][k - 1].name) : tr('rune_none')), desc = (k) => (k ? L(RUNES[skSel][k - 1].desc) : L(s0.desc));
       const rune = (k) => `<button class="rune${n === k && open(s0) ? ' on' : ''}${look === k ? ' look' : ''}${ok(k) ? '' : ' dim'}" data-act="rune:${skSel}:${k}"><i class="gem g${k}"></i><span><b>${shy(name(k))}${k && fresh(lv(k)) ? ' <i class="dot"></i>' : ''}</b>${ok(k) ? '' : `<small>${tr('locked', { n: lv(k) })}</small>`}<em>${desc(k)}</em></span></button>`;
       const put = !open(s0) ? `<p class="hint">🔒 ${tr('locked', { n: s0.unlock })}</p>` : at === skSlot ? `<p class="onkey">✓ ${tr('on_key', { n: keys[at] })}</p>` : `<button class="btn go wide" data-act="put:${skSel}">${tr(at >= 0 ? 'swap_key' : 'put_key', { n: keys[skSlot], s: L(all.find((q) => q.id === P.load[skSlot]).name) })}</button>`;
-      side = `<div class="skhead"><span class="glass big${open(s0) ? ' lit' : ''}">${s0.icon}</span><div><b>${L(s0.name)}</b><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small></div></div>${put}${skSel === 'buddy' && at >= 0 ? `<p class="horde">💀 ${tr('horde_now', { n: A.hordeMax() })}</p>` : ''}<h3 class="treeh">${tr('runes')}</h3><div class="runes">${[0, 1, 2, 3, 4].map(rune).join('')}</div><p class="rdesc"><b>${name(look)}</b> ${desc(look)}</p>`;
+      side = `<div class="skhead"><span class="glass big${open(s0) ? ' lit' : ''}">${sign(s0.id)}</span><div><b>${L(s0.name)}</b><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small></div></div>${put}${skSel === 'buddy' && at >= 0 ? `<p class="horde">${sign('bone')} ${tr('horde_now', { n: A.hordeMax() })}</p>` : ''}<h3 class="treeh">${tr('runes')}</h3><div class="runes">${[0, 1, 2, 3, 4].map(rune).join('')}</div><p class="rdesc"><b>${name(look)}</b> ${desc(look)}</p>`;
     }
     const spent = P.ranks.some((r) => r > 1) || P.pas.some((r) => r > 0);
     return [tr('skills'), `${whose('skills')}<div class="sktree" style="--cls:${c.color || '#e8b04a'}"><p class="points"><span>${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })}</span><b${P.points > 0 ? ' class="some"' : ''}>${tr('points', { n: P.points })}</b></p><div class="skcols"><div><div class="sslots">${slots}</div><div class="bough">${treeArt(all.map(open), all.map((s) => slotAt(s.id) >= 0), P.pas)}${lamps}${roots}</div></div><div id="skSide" data-id="${skPas ?? skSel}">${side}</div></div></div><p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
@@ -621,7 +623,7 @@ function renderTitle() {
   } else {
     const cards = CLASS_ORDER.map((c) => `<button class="ccard${pickCls === c ? ' on' : ''}" data-t="pick:${c}" style="--rc:${CLASSES[c].color}"><canvas width="96" height="96" data-hero="${c}"></canvas><b>${L(CLASSES[c].name)}</b></button>`).join('');
     const c = pickCls && CLASSES[pickCls];
-    const info = c ? `<div class="cinfo"><h3>${c.icon} ${L(c.name)}</h3><p>${L(c.blurb)}</p><div class="cskills">${SKILLS[pickCls].map((s) => `<span>${s.icon} ${L(s.name)}</span>`).join('')}</div>${heroes[pickSlot] ? `<p class="warn">⚠️ ${tr('overwrite')}</p>` : ''}${diffRow(pickDiff, 'data-t')}<button class="btn go big" data-t="start">${tr('start')}</button></div>` : '';
+    const info = c ? `<div class="cinfo"><h3>${c.icon} ${L(c.name)}</h3><p>${L(c.blurb)}</p><div class="cskills">${SKILLS[pickCls].map((s) => `<span>${sign(s.id)} ${L(s.name)}</span>`).join('')}</div>${heroes[pickSlot] ? `<p class="warn">⚠️ ${tr('overwrite')}</p>` : ''}${diffRow(pickDiff, 'data-t')}<button class="btn go big" data-t="start">${tr('start')}</button></div>` : '';
     t.innerHTML = `${bg}${langs}<h2 class="choose">${tr('choose')}</h2><div class="cards">${cards}</div>${info}${back}`;
   }
 }
@@ -704,7 +706,7 @@ export function initUI(api) {
     if (!$('title').hidden) $('title').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT, cv.dataset.slot ? (A.slots().heroes[cv.dataset.slot] || {}).equip : null));
     if (panel === 'join') $('modal').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT, null));
     const P = A.getP(), dt = Math.min(0.2, (performance.now() - lastA) / 1000); lastA = performance.now(); sceneT += dt;
-    if (!$('title').hidden) { const bg = $('title').querySelector('.bg'); if (bg) paintScene(bg, 'title', animT * 0.8, { lights: Number(bg.dataset.lights) }); }
+    if (!$('title').hidden) { const bg = $('title').querySelector('.bg'); if (bg) paintScene(bg, 'title', animT * 0.8, { lights: Number(bg.dataset.lights), gfx: gfx() }); }
     if (dlg && P) drawPortrait($('dlgFace'), $('dialog').dataset.who, P.cls, animT, P.equip);
     if (st && P) { const p = st.pages[st.i]; if (typed < L(p).length) { typed += dt * 48; typeOn(); } tickFilm(dt); }
   }, 50);

@@ -1,6 +1,7 @@
 // Glimmerdeep – the pictures of the films: moving shots with a camera, light and depth. The texts are in films.js.
-import { drawHero, drawNpc, drawCreature, drawProp, NPC_LOOK, clothOf, ell as E, poly as P, glow, INK, shade, rgba } from './sprites.js';
+import { drawHero, drawNpc, drawCreature, drawProp, lit, over, NPC_LOOK, clothOf, ell as E, poly as P, glow, INK, shade, rgba } from './sprites.js';
 import { L } from './i18n.js';
+import { cut, setting } from './limelight.js';
 
 const TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos;
 const h1 = (n) => { const s = sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
@@ -17,18 +18,18 @@ const MOOD = [
   { far: '#17142c', wall: '#2c2848', near: '#07060f', floor: '#262440', light: '#b78cff', haze: '#7a5ad0' },
 ];
 const at = (c, x, y, s, fn, flip = 1, rot = 0) => { c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(s * flip, s); fn(c); c.restore(); };
-const guard = (c, a, x, y, s, t, flip = 1) => at(c, x, y, s, () => { const l = NPC_LOOK[GUARD[a]]; drawCreature(c, l[0], l[1], t); }, flip);
-const hero = (c, x, y, s, o, t, flip = 1, more = {}) => at(c, x, y, s, () => drawHero(c, o.cls || 'knight', { t, face: 1, gear: o.gear || null, ...more }), flip);
+const guard = (c, a, x, y, s, t, flip = 1) => at(c, x, y, s, () => { cut(c, 1); const l = NPC_LOOK[GUARD[a]]; drawCreature(c, l[0], l[1], t); }, flip);
+const hero = (c, x, y, s, o, t, flip = 1, more = {}) => at(c, x, y, s, () => { cut(c, 1); drawHero(c, o.cls || 'knight', { t, face: 1, gear: o.gear || null, ...more }); }, flip);
 
 /** The camera: u pixels per unit, so that about 300 by 190 units always fit (on a phone held upright 205, so nobody gets too small). S.at(k, fn) draws a layer; k 0 = infinitely far away, 1 = where the action is. */
 function shot(c, w, h, cam, fn) {
   const u = Math.min(w / (w < h ? 205 : 300), h / 190), z = cam.z || 1, S = { u, X: w / u / 2 + 90, Y: h / u / 2 + 60 };
-  S.at = (k, f) => { c.save(); c.translate(w / 2 + (cam.sx || 0) * u * k, h / 2 + (cam.sy || 0) * u * k); const q = u * (1 + (z - 1) * k); c.scale(q, q); c.translate(-(cam.x || 0) * k, -(cam.y || 0) * k); f(S); c.restore(); };
+  S.at = (k, f) => { c.save(); c.translate(w / 2 + (cam.sx || 0) * u * k, h / 2 + (cam.sy || 0) * u * k); const q = u * (1 + (z - 1) * k); c.scale(q, q); c.translate(-(cam.x || 0) * k, -(cam.y || 0) * k); f(S); c.restore(); if (k < 0.9) cut(c); };
   fn(S);
 }
 /** A quake: seconds since the blow, and how hard. */
 const jolt = (t, k = 4, o) => (t < 0 || t > 1.2 || o.calm ? {} : { sx: sin(t * 61) * k * (1 - t / 1.2) ** 2, sy: cos(t * 53) * k * (1 - t / 1.2) ** 2 });
-const wash = (c, w, h, col, k) => { if (k <= 0) return; c.globalAlpha = clamp(k); c.fillStyle = col; c.fillRect(0, 0, w, h); c.globalAlpha = 1; };
+const wash = (c, w, h, col, k) => { if (k <= 0) return; c = over(c); c.globalAlpha = clamp(k); c.fillStyle = col; c.fillRect(0, 0, w, h); c.globalAlpha = 1; };
 /** The same drawing as a flat shape: somebody standing against the light. */
 let sheet = null;
 function shape(c, col, alpha, fn) {
@@ -40,7 +41,7 @@ function shape(c, col, alpha, fn) {
 function sky(c, w, h, a, b, y = 1) { const g = c.createLinearGradient(0, 0, 0, h * y); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, w, h); }
 const block = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
 /** Rays of light fanning out from a point. */
-function rays(c, x, y, r, col, t, k, n = 9) { c.save(); c.translate(x, y); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + t * 0.12 + h1(i) * 0.5, b = 0.05 + h1(i + 3) * 0.09, g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, rgba(col, 0.5 * k * (0.6 + 0.4 * sin(t * 2 + i)))); g.addColorStop(1, rgba(col, 0)); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.lineTo(cos(a - b) * r, sin(a - b) * r); c.lineTo(cos(a + b) * r, sin(a + b) * r); c.fill(); } c.restore(); }
+function rays(c, x, y, r, col, t, k, n = 9) { c = lit(c); c.save(); c.translate(x, y); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const a = (i / n) * TAU + t * 0.12 + h1(i) * 0.5, b = 0.05 + h1(i + 3) * 0.09, g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, rgba(col, 0.5 * k * (0.6 + 0.4 * sin(t * 2 + i)))); g.addColorStop(1, rgba(col, 0)); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.lineTo(cos(a - b) * r, sin(a - b) * r); c.lineTo(cos(a + b) * r, sin(a + b) * r); c.fill(); } c.restore(); }
 /** What floats in the air of each act: sparks, spores, glitter, drops, snow. */
 function air(c, a, X, Y, t, n = 34) {
   for (let i = 0; i < n; i++) {
@@ -51,7 +52,7 @@ function air(c, a, X, Y, t, n = 34) {
 }
 /** Big letters: they strike in, stay, and glow. */
 function title(c, w, h, t, from, o, y = 0.7) {
-  if (!o.title || t < from) return; const k = clamp((t - from) / 0.28), a = clamp((t - from) / 0.2), main = L(o.title), sub = L(o.title.sub); let px = Math.min(h * 0.17, 88);
+  if (!o.title || t < from) return; c = over(c); const k = clamp((t - from) / 0.28), a = clamp((t - from) / 0.2), main = L(o.title), sub = L(o.title.sub); let px = Math.min(h * 0.17, 88);
   c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const face = (n) => `700 ${n}px "Palatino Linotype", Palatino, Georgia, serif`; c.font = face(px); const wide = c.measureText(main).width; if (wide > w * 0.86) px *= (w * 0.86) / wide;
   c.translate(w / 2, h * y); const s = 1 + (1 - k) ** 2 * 0.7 + (t - from) * 0.006; c.scale(s, s); c.globalAlpha = a; c.font = face(px); c.shadowColor = '#000'; c.shadowBlur = 18; c.lineWidth = px * 0.1; c.strokeStyle = 'rgba(8,4,10,0.85)'; c.lineJoin = 'round'; c.strokeText(main, 0, 0); c.shadowBlur = 0;
   const g = c.createLinearGradient(0, -px * 0.8, 0, px * 0.1); g.addColorStop(0, '#fff0c8'); g.addColorStop(0.5, '#e8b45a'); g.addColorStop(1, '#8a4a1c'); c.fillStyle = g; c.fillText(main, 0, 0);
@@ -82,7 +83,7 @@ function hall(c, w, h, S, a, t, light = 1) {
     if (a === 3) for (let x = -Math.ceil(X / 56) * 56; x <= X; x += 56) { block(c, x, -110, 44, 155, shade(M.wall, 0.62)); for (let r = 0; r < 7; r++) { block(c, x + 3, -106 + r * 21, 38, 17, shade(M.far, 0.6)); for (let q = 0; q < 8; q++) if (h1(x + r * 9 + q) > 0.28) block(c, x + 4 + q * 4.5, -104 + r * 21 + h1(q + r + x) * 4, 3.6, 15 - h1(q + r + x) * 4, shade(['#4a3a5a', '#2e5a6a', '#5a4a3a', '#3a4a7a'][(q + r) % 4], 0.8)); } }
     if (a === 4) gate(c, 0, 45, 1, 0, 0); }, 'hall' + a);
   });
-  S.at(1, () => { const f = c.createLinearGradient(0, g, 0, Y); f.addColorStop(0, M.floor); f.addColorStop(1, shade(M.floor, 0.35)); c.fillStyle = f; c.fillRect(-X * 1.5, g, X * 3, Y * 2); c.globalAlpha = 0.35; for (let i = 0; i < 5; i++) block(c, -X * 1.5, g + 4 + i * i * 4.5, X * 3, 0.8 + i * 0.3, shade(M.floor, 0.5)); c.globalAlpha = 1; if (a === 3) for (let i = 0; i < 26; i++) { c.globalAlpha = 0.2 + 0.2 * sin(t * 1.5 + i); block(c, (h1(i) * 2 - 1) * X + sin(t * 0.5 + i) * 6, g + 2 + h1(i + 3) * 50, 14 + h1(i + 6) * 26, 0.9, '#7cc4f0'); } c.globalAlpha = 1; });
+  S.at(1, () => { const f = c.createLinearGradient(0, g, 0, Y); f.addColorStop(0, M.floor); f.addColorStop(1, shade(M.floor, 0.35)); setting(c, g, 'dark'); c.fillStyle = f; c.fillRect(-X * 1.5, g, X * 3, Y * 2); c.globalAlpha = 0.35; for (let i = 0; i < 5; i++) block(c, -X * 1.5, g + 4 + i * i * 4.5, X * 3, 0.8 + i * 0.3, shade(M.floor, 0.5)); c.globalAlpha = 1; if (a === 3) for (let i = 0; i < 26; i++) { c.globalAlpha = 0.2 + 0.2 * sin(t * 1.5 + i); block(c, (h1(i) * 2 - 1) * X + sin(t * 0.5 + i) * 6, g + 2 + h1(i + 3) * 50, 14 + h1(i + 6) * 26, 0.9, '#7cc4f0'); } c.globalAlpha = 1; }); cut(c);
 }
 /** The gate above the Dark. open: 0 shut, 1 a hand's breadth. */
 function gate(c, x, y, s, t, open) { at(c, x, y, s, () => {

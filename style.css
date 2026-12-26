@@ -356,3 +356,5 @@ body.pad .padsel, body.keys .padsel { outline: 3px solid #ffe9a0; outline-offset
 
 @media (max-width: 640px) { body.net #place { left: auto; right: calc(8px + env(safe-area-inset-right)); transform: none; width: calc(100vw - 148px); max-width: none; } }
 @media (max-height: 460px) { .tmenu { flex-wrap: wrap; justify-content: center; width: min(94vw, 700px); gap: 8px; } .tmenu .btn { min-height: 40px; padding-top: 5px; padding-bottom: 5px; } .tmenu .row { gap: 8px; } }
+/* the carved signs of the skills (src/glyphs.js) */
+.sign { width: 1.35em; height: 1.35em; vertical-align: -0.32em; pointer-events: none; user-select: none; } .ring .sign, .glass .sign, .stone .sign { width: 1.62em; height: 1.62em; vertical-align: 0; } #actions .sk .sign, .psk .sign { display: block; width: 100%; height: 100%; }

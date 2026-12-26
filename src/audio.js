@@ -1,6 +1,9 @@
 // Glimmerdeep – synthesized sound effects and a dark generated ambience. No audio files.
 import { THEMES, band } from './music.js';
-let ac = null, master = null, musicGain = null, fade = null;
+import { utter } from './voices.js';
+import { SKILL, WEAPON, BODY } from './clangour.js';
+import { LEVEL } from './levels.js';
+let ac = null, master = null, wet = null, musicGain = null, fade = null;
 export const audio = { sound: true, music: true, set: null };
 let musicTimer = null, step = 0;
 
@@ -9,14 +12,21 @@ function ensure() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return false;
   ac = new AC();
-  master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
+  master = ac.createGain(); master.gain.value = 0.5; plumb();
   musicGain = ac.createGain(); musicGain.gain.value = 0; musicGain.connect(ac.destination);
   fade = ac.createGain(); fade.connect(musicGain); setVolume(audio.set || audio);
   return true;
 }
+/** Everything passes a limiter, so ten things at once do not crackle; a part of it goes through the hall of the place. */
+function plumb() {
+  const lim = ac.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 7; lim.attack.value = 0.003; lim.release.value = 0.16; master.connect(lim); lim.connect(ac.destination);
+  const n = Math.round(ac.sampleRate * 1.5), buf = ac.createBuffer(2, n, ac.sampleRate); for (let k = 0; k < 2; k++) { const d = buf.getChannelData(k); let s = 0; for (let i = 0; i < n; i++) { const q = i / n; s += (Math.random() * 2 - 1 - s) * (0.55 - 0.4 * q); d[i] = s * (1 - q) ** 3.2; } }
+  const hall = ac.createConvolver(); hall.buffer = buf; wet = ac.createGain(); wet.gain.value = 0.14; master.connect(wet); wet.connect(hall); hall.connect(lim);
+}
 export function unlockAudio() { if (ensure() && ac.state === 'suspended') ac.resume(); startMusic(); }
 
-function tone(freq, dur, type = 'sine', vol = 0.3, slide = 0, delay = 0, out = master) {
+let bus = null; // where a sound goes on its way out: for named sounds a tap that brings them all to the loudness they should have
+function tone(freq, dur, type = 'sine', vol = 0.3, slide = 0, delay = 0, out = bus || master) {
   const t0 = ac.currentTime + delay;
   const o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t0);
@@ -26,19 +36,31 @@ function tone(freq, dur, type = 'sine', vol = 0.3, slide = 0, delay = 0, out = m
 }
 /** A burst of filtered noise: impacts, swings, flames. */
 let noiseBuf = null;
-function noise(dur, freq, vol = 0.2, type = 'lowpass', slide = 1, delay = 0, out = master) {
+function noise(dur, freq, vol = 0.2, type = 'lowpass', slide = 1, delay = 0, out = bus || master) {
   if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
   const t0 = ac.currentTime + delay, src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   src.buffer = noiseBuf; src.loop = true; f.type = type; f.frequency.setValueAtTime(freq, t0); if (slide !== 1) f.frequency.exponentialRampToValueAtTime(Math.max(40, freq * slide), t0 + dur);
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(f); f.connect(g); g.connect(out); src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.02);
 }
-const last = {};
+const last = {}; let quiet = 0, hush = 0;
+const tap = (name) => { const g = ac.createGain(); g.gain.value = LEVEL[name] || (LEVEL[name.replace('.idle', '.see')] || 1) * 0.4; g.connect(master); return g; };
+/** Names with a dot: s.fire (a skill), w.knight (a swing), b.stone (what was hit), v.rat.die (a monster), h.monk.ow (a hero). */
+function named(name, now) {
+  const [k, a, b] = name.split('.'), own = (o) => (Object.hasOwn(o, a) ? o[a] : null);
+  if (k === 's' || k === 'w' || k === 'b') { const f = own(k === 's' ? SKILL : k === 'w' ? WEAPON : BODY); if (f) { bus = tap(name); try { f(tone, noise, Math.random()); } finally { bus = null; } } else if (k === 's') sfx('skill'); return; }
+  // one voice at a time is a monster, eight are a railway station
+  const must = b === 'die' || b === 'dead' || b === 'big' || b === 'ouch', hero = k === 'h'; if (now < (hero ? hush : quiet) && !must) return;
+  const d = utter(ac, tap(name), hero ? 'h_' + a : a, b); if (hero) hush = now + d + (b === 'ho' ? 1.1 : 0.35); else quiet = now + Math.min(0.5, d * 0.6);
+}
 export function sfx(name) {
-  if (!audio.sound || !ensure() || ac.state !== 'running') return;
+  if (!audio.sound || !ensure() || (ac.state !== 'running' && !trial)) return;
   const now = ac.currentTime;
   if (last[name] && now - last[name] < 0.045) return;
-  last[name] = now;
+  last[name] = now; if (name.includes('.')) return named(name, now);
+  if (LEVEL[name]) { bus = tap(name); try { plain(name); } finally { bus = null; } } else plain(name);
+}
+function plain(name) {
   const r = Math.random();
   switch (name) {
     case 'hit': noise(0.1, 1100 + r * 700, 0.3, 'lowpass', 0.25); tone(95 + r * 30, 0.1, 'square', 0.16, 0.45); tone(60, 0.09, 'sine', 0.3, 0.6); break;
@@ -82,6 +104,34 @@ export function sfx(name) {
     case 'stairs': noise(0.3, 300, 0.2, 'lowpass', 0.5); tone(98, 0.5, 'triangle', 0.2, 0.7); break;
   }
 }
+
+// the weather: rain and wind are two endless streams of noise, drops and thunder come on top
+let sky = null, skyT = 0, skyTimer = null;
+const DRY = { rain: 0, wind: 0, drip: 0, fire: 0, room: 0.14 };
+/** What the air of a place sounds like: rain 0 to 1.7, wind 0 to 1, drip and fire 0 to 1, room: how much it echoes. Whoever wants it has to say so again and again; two seconds of silence and it stops. */
+export function weatherSound(w) {
+  if (!ac || ac.state !== 'running') return; skyT = performance.now(); sky ||= streams(); sky.want = { ...DRY, ...w }; blow(); skyTimer ||= setInterval(blow, 180);
+}
+function streams() {
+  const loop = (type, freq, q, out) => { const n = ac.sampleRate * 3, buf = ac.createBuffer(2, n, ac.sampleRate); for (let k = 0; k < 2; k++) { const d = buf.getChannelData(k); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; } const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = buf; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(out); s.start(0, Math.random() * 2); return { f, g }; };
+  return { hiss: loop('bandpass', 5200, 0.35, master), patter: loop('bandpass', 1150, 0.6, master), rumble: loop('lowpass', 240, 0.4, master), wind: loop('bandpass', 330, 1.6, master), howl: loop('bandpass', 720, 7, master), want: DRY };
+}
+function blow() {
+  if (!sky || ac.state !== 'running') return; const w = performance.now() - skyT > 2000 || document.hidden ? DRY : sky.want, t = ac.currentTime, on = audio.sound ? 1 : 0, set = (p, v, k = 0.5) => p.setTargetAtTime(v, t, k);
+  const r = w.rain * on, gust = 0.55 + 0.45 * Math.sin(t * 0.31) * Math.sin(t * 0.83 + 1), a = w.wind * on * gust;
+  set(sky.hiss.g.gain, 0.05 * r); set(sky.patter.g.gain, 0.075 * r); set(sky.rumble.g.gain, 0.1 * r); set(sky.wind.g.gain, 0.3 * a); set(sky.howl.g.gain, 0.16 * a * a); set(sky.wind.f.frequency, 240 + 260 * gust, 0.8); set(sky.howl.f.frequency, 480 + 520 * gust, 0.9); set(wet.gain, w.room, 0.6);
+  if (!on) return; for (let i = 0; i < 3; i++) if (Math.random() < r * 0.5) noise(0.012 + Math.random() * 0.02, 1500 + Math.random() * 3800, 0.05 + Math.random() * 0.07, 'bandpass', 0.6, Math.random() * 0.18);
+  if (Math.random() < w.drip * 0.09) { const f = 700 + Math.random() * 900; tone(f, 0.07, 'sine', 0.05, 1.7); tone(f * 1.5, 0.05, 'sine', 0.02, 1.6, 0.11); }
+  if (Math.random() < w.fire * 0.4) noise(0.015, 1800 + Math.random() * 2600, 0.07, 'bandpass', 0.6);
+}
+/** Lightning was seen; k: how near. The thunder needs a moment to get here. */
+export function thunder(k = 1) {
+  if (!audio.sound || !ac || ac.state !== 'running') return; const d = 0.35 + (1 - k) * 1.6 + Math.random() * 0.7; if (k > 0.7) noise(0.18, 3200, 0.16, 'bandpass', 0.3, d);
+  for (let i = 0; i < 5; i++) noise(0.9 + Math.random() * 1.3, 210 - i * 22, 0.42 * k * (1 - i * 0.12), 'lowpass', 0.45, d + 0.06 + i * (0.22 + Math.random() * 0.3)); tone(38, 2.2, 'sine', 0.3 * k, 0.7, d);
+}
+/** For the test sheet: plays into another context, e.g. one that only calculates. */
+let trial = false;
+export function audioInto(ctx) { trial = true; const was = [ac, master, wet, noiseBuf]; ac = ctx; noiseBuf = null; master = ac.createGain(); master.gain.value = 0.5; plumb(); quiet = hush = 0; for (const k in last) delete last[k]; return { go(name) { quiet = hush = 0; delete last[name]; name.includes('.') ? named(name, ac.currentTime) : sfx(name); }, end() { trial = false; [ac, master, wet, noiseBuf] = was; quiet = hush = 0; } }; }
 
 // music: which piece plays depends on the place; see music.js
 let piece = 'title', next = 0, play = null;

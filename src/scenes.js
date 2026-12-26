@@ -2,6 +2,7 @@
 import { drawHero, drawNpc, drawProp, drawCreature, ell as E, poly as P, drawStar as star, glow, INK } from './sprites.js';
 import { ACTS, CLASS_ORDER } from './data.js';
 import { paintShot } from './shots.js';
+import { limelight, cut, setting } from './limelight.js';
 const NAMES = ['Anselm', 'Greta', 'Till', 'Hanne', 'Nils', 'Jost', 'Odila', 'Emmerich', 'Ruven', 'Alma', 'Lene', 'Kuno', 'Birte', 'Wim', 'Elsbeth', 'Arno'];
 
 const TAU = Math.PI * 2;
@@ -13,6 +14,8 @@ const SKY = {
   night: ['#070a1c', '#2a2444', '#15142c', '#0f0e20', '#161a22'], dark: ['#030308', '#120c18', '#0a0810', '#07060c', '#0c0c12'], dusk: ['#1a1636', '#8a4430', '#2c1e34', '#1c1626', '#20202a'],
   day: ['#3a5c86', '#c0b48e', '#4a6270', '#364a48', '#3c4a34'], dawn: ['#28305c', '#f0a05a', '#54405c', '#322a3e', '#2c3430'], snow: ['#0c1426', '#46587a', '#2a3650', '#1c2438', '#4e5c74'], deep: ['#020206', '#0a0814', '#08070e', '#0a0912', '#100e18'],
 };
+/** Where it rains, and which scene is being painted. */
+const WET = { theft: 0.8, dark: 1, title: 0 }; let id = '';
 function backdrop(c, w, h, gy, name, t, stars = 1) {
   const S = SKY[name], g = c.createLinearGradient(0, 0, 0, gy); g.addColorStop(0, S[0]); g.addColorStop(1, S[1]); c.fillStyle = g; c.fillRect(0, 0, w, h);
   if (stars) for (let i = 0; i < 70; i++) { c.globalAlpha = stars * (0.25 + 0.55 * Math.abs(Math.sin(t * (0.4 + h1(i) * 0.8) + i))); c.fillStyle = '#e8e4ff'; const r = 0.6 + h1(i + 9) * 1.1; c.fillRect(h1(i + 1) * w, h1(i + 50) * gy * 0.8, r, r); }
@@ -22,7 +25,7 @@ function backdrop(c, w, h, gy, name, t, stars = 1) {
     for (let x = 0; x <= w + 12; x += 12) c.lineTo(x, gy - (k ? 0.05 : 0.12) * h - Math.sin(x * 0.006 * (k + 1) + k * 2) * h * 0.035 - Math.sin(x * 0.017 + k) * h * 0.015);
     c.lineTo(w, gy + 2); c.fill();
   }
-  const f = c.createLinearGradient(0, gy, 0, h); f.addColorStop(0, S[4]); f.addColorStop(1, '#050408'); c.fillStyle = f; c.fillRect(0, gy, w, h - gy);
+  const f = c.createLinearGradient(0, gy, 0, h); f.addColorStop(0, S[4]); f.addColorStop(1, '#050408'); c.fillStyle = f; c.fillRect(0, gy, w, h - gy); cut(c); setting(c, gy, name, WET[id] || 0);
 }
 const at = (c, x, y, s, fn, flip = 1) => { c.save(); c.translate(x, y); c.scale(s * flip, s); fn(c); c.restore(); };
 /** Little lights that rise and fade. */
@@ -176,9 +179,11 @@ const SCENES = {
 };
 export const SCENE_NAMES = Object.keys(SCENES);
 /** Paints scene `id` at time t (seconds) over the whole canvas, sized to its element. o: { cls, gear, lights, close } */
-export function paintScene(canvas, id, t, o = {}) {
-  const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; const k = Math.min(1.5, window.devicePixelRatio || 1, o.film ? Math.sqrt(1.1e6 / (w * h)) : 9); // films move all the time: not too many pixels
+export function paintScene(canvas, name, t, o = {}) {
+  id = name; const plain = o.gfx === 'off';
+  const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; const k = Math.min(1.5, window.devicePixelRatio || 1, o.film || !plain ? Math.sqrt((o.gfx === 'lite' ? 0.6e6 : 1.1e6) / (w * h)) : 9); // films move all the time: not too many pixels
   if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
-  const c = canvas.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; if (o.film) paintShot(c, w, h, t, o); else (Object.hasOwn(SCENES, id) ? SCENES[id] : SCENES.village)(c, w, h, t, o);
+  const c = canvas.getContext('2d'), paint = (c) => { if (o.film) paintShot(c, w, h, t, o); else (Object.hasOwn(SCENES, id) ? SCENES[id] : SCENES.village)(c, w, h, t, o); };
+  c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; if (plain || !limelight(canvas, k, t, 'dark', paint)) paint(c); c.setTransform(k, 0, 0, k, 0, 0);
   const v = c.createRadialGradient(w / 2, h * 0.45, Math.min(w, h) * 0.35, w / 2, h * 0.5, Math.max(w, h) * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.7)'); c.fillStyle = v; c.fillRect(0, 0, w, h);
 }

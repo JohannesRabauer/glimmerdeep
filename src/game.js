@@ -17,6 +17,7 @@ import { events } from './events.js';
 import { drawThing, drawOdd, drawLook, FLAT } from './oddities.js';
 import * as S from './sprites.js';
 import { lift, slab, crackLines, drawMark, drawSpike, drawForce } from './force.js';
+import { MADE_OF } from './clangour.js';
 import { sfx as sound, audio, unlockAudio, setMusic, setVolume } from './audio.js';
 import * as STORY from './story.js';
 import { tr2 as tr, L2 as L, tr as plain, L as Lone, pick, setLang, getLang } from './i18n.js';
@@ -640,7 +641,7 @@ function gainXp1(n) {
   P.xp += Math.round(n);
   while (P.xp >= xpNeed(P.level)) {
     P.xp -= xpNeed(P.level); P.level++; P.points++;
-    fillSlots(); for (const q of newAt(P.cls, P.level)) ui.toast(q.r ? '◆ ' + tr('newrune', { r: L(q.r.name), s: L(q.s.name) }) : q.s.icon + ' ' + tr('newskill', { s: L(q.s.name) }));
+    fillSlots(); for (const q of newAt(P.cls, P.level)) ui.toast(q.r ? '◆ ' + tr('newrune', { r: L(q.r.name), s: L(q.s.name) }) : tr('newskill', { s: L(q.s.name) }), q.r ? null : q.s.id);
     recalc(); if (P.dead) { ui.dirty = true; continue; } P.hp = P.maxHp; P.res = P.maxRes;
     levelUpFx(); if (P.cls === 'necro') { const n = hordeMax(); if (n > 1 && n > hordeMax(P.level - 1)) ui.toast('💀 ' + tr('horde_grows', { n })); }
     ui.dirty = true;
@@ -743,7 +744,7 @@ function melee(e, tgt, d, dt) {
     if (e.st <= 0) { e.state = 'idle'; if (dist(e, tgt) < e.r + tgt.r + 0.8) hurt(tgt, e.dmg, e); e.cd = 1.15 + rnd() * 0.4; }
     return true;
   }
-  if (d <= e.r + tgt.r + 0.35) { if (e.cd <= 0) { e.state = 'wind'; e.st = 0.3; } return true; }
+  if (d <= e.r + tgt.r + 0.35) { if (e.cd <= 0) { e.state = 'wind'; e.st = 0.3; if (maybe(0.55)) cry(e, 'atk'); } return true; }
   return false;
 }
 /** Everything that takes a creature out of its own hands: in the air, asleep, a chicken, on strings. True if it has no say in the matter right now. */
@@ -817,7 +818,7 @@ function updateEnemy1(e, dt) {
   if (!e.boss && !e.wag && e.ai !== 'thief' && e.ai !== 'bomb') { const far = dist(e, P) > 16 || stepsTo(e, P.x, P.y) > 32; e.farT = far ? (e.farT || 0) + dt : 0; if (e.farT > 4) return settle(e); }
   e.cd -= dt;
   if (e.mod === 'storm') { e.mt = (e.mt ?? 2.5) - dt; if (e.mt <= 0) { e.mt = 4.5; for (let i = 0; i < 6; i++) enemyShot(e, e.t + (i * TAU) / 6, 4, e.dmg * 0.6, EL.shock); sfx('shoot'); } }
-  if (e.mod === 'swift') e.cd -= dt * 0.5;
+  if (e.mod === 'swift') e.cd -= dt * 0.5; if (maybe(dt * (e.boss ? 0.09 : 0.05))) cry(e, 'idle');
   const sp = e.speed * slow;
   const go = () => nav(e, tgt.x, tgt.y, sp, dt), sees = d < 1.5 || los(e.x, e.y, tgt.x, tgt.y);
   switch (e.ai) {
@@ -828,7 +829,7 @@ function updateEnemy1(e, dt) {
       else if (d < 2.8) steer(e, e.x * 2 - tgt.x, e.y * 2 - tgt.y, sp * 0.7, dt);
       else faceTo(e, tgt.x - e.x, tgt.y - e.y);
       if (d < 7 && sees && e.cd <= 0) {
-        if (e.ai === 'shoot') { enemyShot(e, Math.atan2(tgt.y - e.y, tgt.x - e.x), 5, e.dmg, e.def.pcol); e.cd = 2.2 + rnd(); }
+        cry(e, 'atk'); if (e.ai === 'shoot') { enemyShot(e, Math.atan2(tgt.y - e.y, tgt.x - e.x), 5, e.dmg, e.def.pcol); e.cd = 2.2 + rnd(); }
         else { G.warns.push({ x: tgt.x, y: tgt.y, r: 1.2, t: 0, delay: 0.95, dmg: e.dmg }); e.cd = 3 + rnd(); }
       }
       break;
@@ -840,7 +841,7 @@ function updateEnemy1(e, dt) {
         e.st -= dt; if (e.st <= 0 || !ok) { e.state = 'idle'; e.cd = 2.4 + rnd(); }
         break;
       }
-      if (d < 5 && d > 1.4 && e.cd <= 0 && los(e.x, e.y, tgt.x, tgt.y)) { e.state = 'cwind'; e.st = 0.6; e.dx = (tgt.x - e.x) / d; e.dy = (tgt.y - e.y) / d; faceTo(e, e.dx, e.dy); break; }
+      if (d < 5 && d > 1.4 && e.cd <= 0 && los(e.x, e.y, tgt.x, tgt.y)) { e.state = 'cwind'; e.st = 0.6; cry(e, 'atk'); e.dx = (tgt.x - e.x) / d; e.dy = (tgt.y - e.y) / d; faceTo(e, e.dx, e.dy); break; }
       if (!melee(e, tgt, d, dt) && (d > 2.2 || !sees)) go();
       break;
     case 'boss': bossAI(e, tgt, d, dt, sp); break;
@@ -853,9 +854,14 @@ function film(id, pages, cb) {
   if (lead.flags['f_' + id]) { if (cb && !/^(way|door)/.test(id)) cb(); return; }
   lead.flags['f_' + id] = 1; if (net.host) net.film(pages, cb); else ui.story(pages, cb);
 }
+/** A monster makes itself heard. The boss of the third act is a crab too, but a bigger one. */
+const throat = (e) => (e.type === 'crab' && e.boss ? 'crabking' : e.boss ? e.type : e.def.shape === 'corvin' ? 'scribe' : e.def.shape);
+/** Dice of their own, so that sounds never change how a fight goes. */
+let die = 7; const maybe = (p) => (die = (die * 16807) % 2147483647) / 2147483647 < p;
+const cry = (e, act) => { if (!e.def.prop && !e.def.yard && !(e.hexT > 0)) sfx('v.' + throat(e) + '.' + act); };
 function wake(e) {
   if (e.boss) banter(true);
-  e.awake = true;
+  e.awake = true; cry(e, 'see');
   if (!e.boss) return;
   sfx('boss'); shake(0.5);
   if (storyBoss() && !P.flags['pre' + e.type]) { P.flags['pre' + e.type] = 1; film('pre' + actOfFloor(G.floor), BEFORE[e.type], () => sayAll(STORY.BOSS_PRE[e.type], undefined, true)); }
@@ -926,7 +932,7 @@ function hitEnemy(e, dmg, o = {}) {
   if (!e.awake) wake(e);
   if (!e.def.prop) {
     text(e.x, e.y, dmg, o.col || (crit ? '#ffe14d' : '#ffffff'), crit);
-    if (direct || G.t - (G.dotSfx || 0) > 0.14) { sfx(crit ? 'crit' : direct ? 'hit' : 'tick'); if (!direct) G.dotSfx = G.t; }
+    if (direct || G.t - (G.dotSfx || 0) > 0.14) { sfx(crit ? 'crit' : direct ? 'hit' : 'tick'); if (!direct) G.dotSfx = G.t; else { const b = MADE_OF[throat(e)]; if (b) sfx('b.' + b); if (e.hp > 0 && maybe(crit ? 0.6 : 0.28)) cry(e, 'hurt'); } }
     if (P.s.leech && direct) heal(P.s.leech); if (direct) relic.hit(e, dmg, crit);
     if (direct) {
       // impact: a beat of hitstop, and sparks
@@ -967,7 +973,7 @@ function kill(e) {
   for (const b of P.buffs) if (b.encore) b.t = Math.min(b.dur + 6, b.t + b.encore);
   gore(e, e.boss ? 46 : e.elite ? 20 : 12, true); ring(e.x, e.y, e.r * 2.2, e.boss ? '#ffffff' : 'rgba(255,255,255,0.5)');
   if (e.boss || e.elite) flash(e.x, e.y, e.boss ? 420 : 160, e.boss ? e.def.pcol : '#ffd84d', e.boss ? 0.8 : 0.3);
-  sfx(e.def.prop ? 'break' : 'poof');
+  sfx(e.def.prop ? 'break' : 'poof'); cry(e, 'die');
   if (e.def.prop) { P.urns = (P.urns || 0) + 1; urnJoke(); if (rnd() < 0.5) dropGold(e.x, e.y, 1); else if (rnd() < 0.12) drop('heart', e.x, e.y); return; }
   if (e.warn) { e.warn.friendly = 1; e.warn.t = e.warn.delay; }
   if (e.def.yard) { relic.kill(e); if (pv('lifeOnKill')) heal(P.maxHp * pv('lifeOnKill')); return; }
@@ -1065,6 +1071,9 @@ function bossDown(e) {
 }
 
 // ------------------------------------------------------------------ player combat
+/** The hero's own voice; as an animal it is the animal's. */
+const BEAST = { panda: 'panda', fox: 'fox', bone: 'pillow' }, FEEL = { ho: 'idle', big: 'atk', ow: 'hurt', ouch: 'see', dead: 'die' };
+const groan = (act) => { const f = BEAST[curForm()]; sfx(f ? 'v.' + f + '.' + FEEL[act] : 'h.' + P.cls + '.' + act); };
 export function hurtPlayer(dmg, src) {
   if (P.dead || !G.floor || lost(P) || B('invuln') || P.leap || (P.dash && P.dash.inv)) return;
   dmg *= 100 / (100 + P.s.armor);
@@ -1075,7 +1084,7 @@ export function hurtPlayer(dmg, src) {
   for (const b of P.buffs) { if (b.burst) { b.got = Math.min(P.maxHp, (b.got || 0) + dmg); dust(P.x, P.y, 0.5, 3); rumble(0.3); } if (b.shield) dmg *= b.shield; }
   dmg = Math.max(1, Math.round(relic.hurt(dmg)));
   P.hp -= dmg; P.hurtT = 0.25;
-  text(P.x, P.y, '-' + dmg, '#ff5a5a', false); shake(0.28); sfx('hurt');
+  text(P.x, P.y, '-' + dmg, '#ff5a5a', false); shake(0.28); sfx('hurt'); if (P.hp > 0) groan(dmg > P.maxHp * 0.15 ? 'ouch' : 'ow');
   const el = src && (src.el || (src.mod && ELITE_MODS[src.mod].el) || (src.def && src.def.el));
   if (el === 'burn') { P.burnT = 3; P.burnD = dmg * 0.1; } else if (el === 'poison') { P.poisT = 5; P.poisD = dmg * 0.07; } else if (el === 'chill') P.chillT = 2.5;
   gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 4);
@@ -1085,10 +1094,10 @@ export function hurtPlayer(dmg, src) {
   if (again) { P.buffs = P.buffs.filter((b) => b !== again); P.hp = Math.round(P.maxHp * 0.5); addBuff('up', 1.5, { invuln: 1 }); sfx('win'); flash(P.x, P.y, 320, '#ffe9a8', 0.6); novaAt(P.x, P.y, 3.4, P.dmg * 3, { color: '#ffe9a8', knock: 2.2, big: 1, weight: 1 }); text(P.x, P.y, '⏪', '#ffe9a8', true); return; }
   if (P.hp <= 0) {
     letGo(P); if (helper(P)) { // somebody is still standing
-      P.hp = 0; P.dead = true; P.downT = 20; P.rev = 0; P.buffs = []; P.dash = P.leap = P.whirl = null; sfx('sleep'); shake(0.5); gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
+      P.hp = 0; P.dead = true; P.downT = 20; P.rev = 0; P.buffs = []; P.dash = P.leap = P.whirl = null; sfx('sleep'); groan('dead'); shake(0.5); gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
       if (net.host) tell('💔 ' + tr('net_down', { p: called(P) })); else ui.toast('💔 ' + tr('p2_down')); return;
     }
-    P.hp = 0; P.dead = true; sfx('sleep'); shake(0.8); G.freeze = 0.2; gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
+    P.hp = 0; P.dead = true; sfx('sleep'); groan('dead'); shake(0.8); G.freeze = 0.2; gore({ x: P.x, y: P.y, def: { shape: 'hero' } }, 14, true);
     ui.asleep(() => {
       for (const h of heroes()) { h.dead = false; h.downT = 0; h.hp = h.maxHp; h.res = h.maxRes; h.x = G.map.start.x; h.y = G.map.start.y; h.buffs = []; h.dash = h.leap = h.whirl = h.order = null; h.burnT = h.poisT = h.chillT = 0; }
       gather();
@@ -1159,7 +1168,7 @@ function basicAttack(aim) {
   if (form === 'bone') { P.slamT = 0.42; sfx('swing'); G.sched.push({ own: P, t: 0.16, fn: () => { if (P.dead || curForm() !== 'bone') return; novaAt(P.x + Math.cos(aim.a) * 1.2, P.y + Math.sin(aim.a) * 1.2, b.slam.radius, dmg * b.slam.mult, { knock: b.slam.knock, stun: b.slam.stun, color: '#7af0c0', big: 1, weight: 0.7 }); } }); return; }
   if (form === 'fox') return bite(aim, b, dmg);
   const shot = b.type === 'melee' ? null : { speed: b.speed, dmg, range: b.range, vis: b.vis, color: b.color, el: b.el, elc: b.elc };
-  if (!shot) { sfx('swing'); meleeHit(aim.a, b.range, b.arc, dmg, b.knock || 0.25); } else { sfx('shoot'); playerShot(aim.a, shot); }
+  if (maybe(0.3)) groan('ho'); if (!shot) { sfx('w.' + P.cls); meleeHit(aim.a, b.range, b.arc, dmg, b.knock || 0.25); } else { sfx('w.' + P.cls); playerShot(aim.a, shot); }
   relic.basic(aim.a, dmg, shot);
 }
 /** The panda: left, right, then both paws into the ground. */
@@ -1272,7 +1281,7 @@ function change(s, i, m, rank, aim) {
 /** The skill happens. Costs and cooldown have been dealt with; `free`: a copy that nobody paid for. */
 function fire(s, i, m, aim, free) {
   const rank = P.ranks[i] || 1, k = P.dmg * m * (1 + B('dmg')), dmg = k * (s.mult || 0);
-  P.atk = 1; faceAim(aim.a); sfx('skill');
+  P.atk = 1; faceAim(aim.a); sfx('s.' + s.id); if (!free && maybe(0.4)) groan(s.windup || s.type === 'dash' || s.type === 'nova' || s.type === 'blink' ? 'big' : 'ho');
   if (s.recoil) { P.rec = { x: -Math.cos(aim.a) * s.recoil, y: -Math.sin(aim.a) * s.recoil, t: 0.12 }; kick(aim.a + Math.PI, 0.7 * s.recoil); rumble(0.4 * s.recoil); fxp({ k: 'gale', x: P.x, y: P.y, a: aim.a, arc: 0.7, r: 2.2, s: rnd() * 90, dur: 0.24, color: s.color || '#fff2c0' }); dust(P.x, P.y, 0.5, 5); }
   if (pw.POW[s.type]) return pw.POW[s.type]({ s, i, aim, m, k, dmg, free });
   switch (s.type) {
@@ -2373,7 +2382,7 @@ function drawPlayer(c, px, py) {
   if (B('under')) { S.ell(c, 0, 0, 17, 8, '#4a3a2c', INK, 1.5); S.ell(c, -5, -4, 8, 5, '#6a543e', INK, 1.2); S.ell(c, 5, -3, 9, 5, '#5a4634', INK, 1.2); c.restore(); return; }
   const form = curForm();
   for (const b of P.buffs) if (b.shield && !b.form) { c.globalAlpha = 0.5; S.ell(c, 0, -20, 24, 30, 'rgba(155,224,255,0.25)', '#9be0ff', 3); c.globalAlpha = 1; }
-  if (B('invuln') || P.dead || B('spirit')) c.globalAlpha = 0.45; if (B('stealth')) c.globalAlpha = 0.22;
+  if (B('invuln') || P.dead || B('spirit')) c.globalAlpha = G.look ? 0.66 : 0.45; if (B('stealth')) c.globalAlpha = G.look ? 0.4 : 0.22;
   if (B('ghost') && !B('invuln')) c.translate(0, -20 + Math.sin(G.t * 3) * 3);
   if (P.hurtT > 0) c.translate(Math.sin(G.rt * 90) * 2, 0);
   if (P.dead) { c.rotate(Math.PI / 2 * 0.9); c.translate(-14, 4); }
