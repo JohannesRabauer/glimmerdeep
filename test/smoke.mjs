@@ -228,4 +228,10 @@ ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind ==
   const was = getLang(); for (const l of ['de', 'en']) { setLang(l); mixed.on = false; ok(tr2('floor', { n: 3 }) === tr('floor', { n: 3 }), 'one language: as always'); mixed.on = true; const s = tr2('net_came', { p: L2({ de: 'Mönch', en: 'Monk' }) }) + ' ' + tr2('floor', { n: 3 }); setLang(l === 'de' ? 'en' : 'de'); ok(pick(s) === (l === 'de' ? 'Monk is here. ' : 'Mönch ist da. ') + tr('floor', { n: 3 }), 'everybody reads their own language: ' + pick(s)); } mixed.on = false; setLang(was);
   const src = (await import('node:fs')).readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); for (const w of ['code', 'pick', 'relay', 'nobody', 'blocked', 'version', 'closed', 'full', 'same', 'hero', 'kicked', 'lost']) ok(tr('nw_' + w) !== 'nw_' + w, 'reason ' + w); for (const [, k] of src.matchAll(/tr\('(net\w*)'/g)) ok(tr(k) !== k, 'text ' + k);
 }
+{ // recorded voices: every take is on the tape, belongs to somebody known, and the tape gets published
+  const { WHO } = await import('../src/takes.js'), { CUTS } = await import('../src/cuts.js'), { THROATS } = await import('../src/voices.js'), fs = await import('node:fs'), at = (p) => new URL('../' + p, import.meta.url);
+  for (const [who, [rate, feel]] of Object.entries(WHO)) { ok(THROATS.includes(who) && rate > 0.3 && rate < 2, 'throat ' + who); for (const l of Object.values(feel)) for (const n of l.split(' ')) ok(CUTS[n]?.[1] > 0.05, 'take ' + n); }
+  let end = 0; for (const [n, [from, len]] of Object.entries(CUTS)) { ok(from >= end, 'takes do not overlap: ' + n); end = from + len; } ok(fs.statSync(at('sounds/voices.mp3')).size > 1e5, 'the tape is there');
+  for (const f of fs.readdirSync(at('.github/workflows'))) { const y = fs.readFileSync(at('.github/workflows/' + f), 'utf8'); if (y.includes('_site/')) ok(/cp -r .*\bsounds\b.*_site/.test(y), 'the tape is published'); }
+}
 console.log(`OK – ${checks} checks passed`);

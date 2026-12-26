@@ -49,7 +49,7 @@ jobs:
       - name: Collect the game files
         run: |
           mkdir _site
-          cp -r index.html privacy.html legal.js style.css src tools _site/
+          cp -r index.html privacy.html legal.js style.css src sounds tools _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,6 +1,7 @@
-// Glimmerdeep – synthesized sound effects and a dark generated ambience. No audio files.
+// Glimmerdeep – synthesized sound effects, recorded voices (takes.js) and a dark generated ambience.
 import { THEMES, band } from './music.js';
 import { utter } from './voices.js';
+import { take, loadTakes } from './takes.js';
 import { SKILL, WEAPON, BODY } from './clangour.js';
 import { LEVEL } from './levels.js';
 let ac = null, master = null, wet = null, musicGain = null, fade = null;
@@ -23,7 +24,7 @@ function plumb() {
   const n = Math.round(ac.sampleRate * 1.5), buf = ac.createBuffer(2, n, ac.sampleRate); for (let k = 0; k < 2; k++) { const d = buf.getChannelData(k); let s = 0; for (let i = 0; i < n; i++) { const q = i / n; s += (Math.random() * 2 - 1 - s) * (0.55 - 0.4 * q); d[i] = s * (1 - q) ** 3.2; } }
   const hall = ac.createConvolver(); hall.buffer = buf; wet = ac.createGain(); wet.gain.value = 0.14; master.connect(wet); wet.connect(hall); hall.connect(lim);
 }
-export function unlockAudio() { if (ensure() && ac.state === 'suspended') ac.resume(); startMusic(); }
+export function unlockAudio() { if (ensure() && ac.state === 'suspended') ac.resume(); startMusic(); if (ac) loadTakes(ac); }
 
 let bus = null; // where a sound goes on its way out: for named sounds a tap that brings them all to the loudness they should have
 function tone(freq, dur, type = 'sine', vol = 0.3, slide = 0, delay = 0, out = bus || master) {
@@ -51,7 +52,7 @@ function named(name, now) {
   if (k === 's' || k === 'w' || k === 'b') { const f = own(k === 's' ? SKILL : k === 'w' ? WEAPON : BODY); if (f) { bus = tap(name); try { f(tone, noise, Math.random()); } finally { bus = null; } } else if (k === 's') sfx('skill'); return; }
   // one voice at a time is a monster, eight are a railway station
   const must = b === 'die' || b === 'dead' || b === 'big' || b === 'ouch', hero = k === 'h'; if (now < (hero ? hush : quiet) && !must) return;
-  const d = utter(ac, tap(name), hero ? 'h_' + a : a, b); if (hero) hush = now + d + (b === 'ho' ? 1.1 : 0.35); else quiet = now + Math.min(0.5, d * 0.6);
+  const who = hero ? 'h_' + a : a, d = take(ac, master, who, b) || utter(ac, tap(name), who, b); if (hero) hush = now + d + (b === 'ho' ? 1.1 : 0.35); else quiet = now + Math.min(0.5, d * 0.6);
 }
 export function sfx(name) {
   if (!audio.sound || !ensure() || (ac.state !== 'running' && !trial)) return;

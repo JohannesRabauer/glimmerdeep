@@ -166,7 +166,7 @@ Every class learns eight skills and carries four of them. Every skill has four r
 
 ## Development
 
-Plain static files: no build step, no dependencies. The game draws all its graphics in code and synthesises all its sounds, so the only pictures in this repository are the screenshots above.
+Plain static files: no build step, no dependencies. The game draws all its graphics in code and synthesises its music and sound effects, so the only pictures in this repository are the screenshots above. Heroes and monsters have recorded voices: one small file with free recordings, listed in [sounds/CREDITS.md](sounds/CREDITS.md).
 
 ```sh
 node tools/serve.mjs       # then open http://127.0.0.1:8765 (or pass another port)
@@ -204,6 +204,7 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `src/i18n.js` | interface texts in both languages |
 | `src/ui.js` | HUD, menus, dialogs, title screen |
 | `src/audio.js`, `src/music.js` | sound effects; the scores and the band that plays them |
+| `src/takes.js`, `src/voices.js` | recorded voices; generated ones for everybody else |
 
 </details>
 
@@ -229,4 +230,4 @@ To try the online part on one computer, open the game in several tabs with `?net
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The recorded voices are CC0, see [sounds/CREDITS.md](sounds/CREDITS.md).
