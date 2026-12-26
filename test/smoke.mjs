@@ -228,6 +228,10 @@ ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind ==
   const was = getLang(); for (const l of ['de', 'en']) { setLang(l); mixed.on = false; ok(tr2('floor', { n: 3 }) === tr('floor', { n: 3 }), 'one language: as always'); mixed.on = true; const s = tr2('net_came', { p: L2({ de: 'Mönch', en: 'Monk' }) }) + ' ' + tr2('floor', { n: 3 }); setLang(l === 'de' ? 'en' : 'de'); ok(pick(s) === (l === 'de' ? 'Monk is here. ' : 'Mönch ist da. ') + tr('floor', { n: 3 }), 'everybody reads their own language: ' + pick(s)); } mixed.on = false; setLang(was);
   const src = (await import('node:fs')).readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); for (const w of ['code', 'pick', 'relay', 'nobody', 'blocked', 'version', 'closed', 'full', 'same', 'hero', 'kicked', 'lost']) ok(tr('nw_' + w) !== 'nw_' + w, 'reason ' + w); for (const [, k] of src.matchAll(/tr\('(net\w*)'/g)) ok(tr(k) !== k, 'text ' + k);
 }
+{ // the village talks about it once, and once more when it is over
+  const GR = await import('../src/grudge.js'), h = { flags: {}, grudge: null }; ok(GR.gossip(h) === null, 'no news'); for (let i = 0; i < GR.NAMES.length; i++) for (const n of [1, 2, 3, 12]) { h.grudge = { t: 'rat', i, n, f: 3 }; const l = GR.gossip(h); ok(l && l.every((q) => q.who && !/\{/.test(q.de + q.en)) && l.some((q) => q.de.includes(GR.NAMES[i].de) && q.en.includes(GR.NAMES[i].en)), 'news about ' + i); for (const q of l) both(q, 'news'); ok(GR.gossip(h) === null, 'told only once'); }
+  h.grudge = null; h.flags.nemw = 3; ok(GR.gossip(h) && GR.gossip(h) === null, 'and once when it is over');
+}
 { // duty slips: whatever is signed stays harmless data, and nothing makes a floor impossible
   const SL = await import('../src/slips.js'), { hasGlyph } = await import('../src/glyphs.js'); for (const [id, s] of Object.entries(SL.SLIPS)) { both(s.name, id); both(s.plus, id); both(s.minus, id); ok(hasGlyph(s.icon), 'sign of ' + id); }
   ok(SL.cleanSlips(['overtime', 'overtime', 'constructor', 'print', 5, null]).join() === 'overtime' && !SL.cleanSlips('x').length, 'slips are cleaned');

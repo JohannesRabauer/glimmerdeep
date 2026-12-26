@@ -1145,7 +1145,7 @@ function remember(e) {
 }
 /** The bill is paid: it leaves behind what it had been saving up. */
 function settled(e) {
-  const g = e.nem; if (lead.grudge === g) lead.grudge = null; ui.toast('☠ ' + L(GR.nameOf(g)) + ': „' + L(GR.lastWords()) + '“'); sfx('win'); flash(e.x, e.y, 300, '#ffd84d', 0.6); ring(e.x, e.y, 3, '#ffd84d', 0.5);
+  const g = e.nem; if (lead.grudge === g) { lead.grudge = null; lead.flags.nemw = g.i + 1; } ui.toast('☠ ' + L(GR.nameOf(g)) + ': „' + L(GR.lastWords()) + '“'); sfx('win'); flash(e.x, e.y, 300, '#ffd84d', 0.6); ring(e.x, e.y, 3, '#ffd84d', 0.5);
   dropItem(e.x, e.y, { minRar: Math.min(3, 1 + g.n), luck: 0.5 }); dropGold(e.x, e.y, 5 + 2 * Math.min(5, g.n));
 }
 function nearestEnemy(range) {
@@ -2049,7 +2049,7 @@ function touch() {
   else if (p.id === 'brakka') { if (!P.flags.brakka) { P.flags.brakka = 1; ui.dialog(TALK.brakka, () => ui.open('company')); } else ui.open('company'); }
   else if (p.id === 'wirt') { if (!P.flags.wirt) { P.flags.wirt = 1; ui.dialog(TALK.wirt, playPig); } else playPig(); }
   else if (p.saved != null) ui.dialog([{ who: p.id, ...homeLine(p.saved, P.acts) }]);
-  else if (p.id === 'oma') { const st = Math.min(P.acts, 5); ui.dialog(STORY.omaFor(P), () => { P.flags['oma' + st] = 1; save(); }); }
+  else if (p.id === 'oma') { const st = Math.min(P.acts, 5), news = P.flags['oma' + st] && P === lead && GR.gossip(P); if (news) { ui.dialog(news, save); return; } ui.dialog(STORY.omaFor(P), () => { P.flags['oma' + st] = 1; save(); }); }
   else if (p.id === 'krims') { if (!P.flags.krims) { P.flags.krims = 1; ui.dialog(STORY.KRIMS, () => ui.open('shop')); } else ui.open('shop'); }
   else ui.dialog(STORY.townBoss(p.id, P.acts));
 }
