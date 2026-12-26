@@ -564,7 +564,16 @@ function revealAt(h) {
 const seen = (x, y) => G.explored[Math.floor(y) * G.map.w + Math.floor(x)] === 1;
 
 // ------------------------------------------------------------------ fx
-function text(x, y, str, color, big) { G.texts.push({ x, y, str: pick(String(str)), color, big, t: 0, ox: (rnd() - 0.5) * 20 }); }
+/** Words and numbers that rise from the spot. Quick small hits on the same creature add up to one growing number, and whatever comes up beside something fresh takes the row above it. */
+function text(x, y, str, color, big) {
+  const ox = (rnd() - 0.5) * 20, s = pick(String(str)), num = !big && /^\d+$/.test(s); let row = 0;
+  for (const o of G.texts) {
+    if (o.t > 0.34 || Math.abs(o.x - x) + Math.abs(o.y - y) > 0.9) continue;
+    if (num && o.sum && o.color === color && Math.abs(o.x - x) + Math.abs(o.y - y) < 0.35 && o.n < 8) { o.sum += Number(s); o.str = String(o.sum); o.n++; o.t = Math.min(o.t, 0.12); o.pop = 1; return; }
+    row = Math.max(row, (o.row || 0) + 1);
+  }
+  G.texts.push({ x, y, str: s, color, big, t: 0, ox, sum: num ? Number(s) : 0, n: 1, row: row > 4 ? 0 : row });
+}
 function ring(x, y, r, color, dur = 0.35) { G.fx.push({ k: 'ring', x, y, r, color, t: 0, dur }); }
 let wave = (x, y, pow, r, sp = 11) => { if (G.settings.shake) G.waves.push({ x, y, t: 0, pow, r, sp }); };
 function burst(x, y, color, n = 8, starry = true) {
@@ -2089,7 +2098,7 @@ function tickFx(dt) {
   for (const f of G.flashes) f.t += dt;
   if (G.flashes.length) G.flashes = G.flashes.filter((f) => f.t < f.dur);
   G.hurtFlash = Math.max(0, (G.hurtFlash || 0) - dt * 2.5);
-  for (const t of G.texts) t.t += dt;
+  for (const t of G.texts) { t.t += dt; if (t.pop > 0) t.pop = Math.max(0, t.pop - dt * 6); }
   G.texts = G.texts.filter((t) => t.t < 0.9);
 }
 /** A guest's side of the world: moves the own hero, and lets everything else run on until the host has news of it. */
@@ -2278,10 +2287,10 @@ function draw(dt) {
   c.textAlign = 'center';
   for (const t of G.texts) {
     if (t.t < 0) continue;
-    const [tx, ty] = S.iso(t.x, t.y), k = t.t / 0.9, pop = t.big ? 1 + Math.max(0, 0.25 - t.t) * 3 : 1;
+    const [tx, ty] = S.iso(t.x, t.y), k = t.t / 0.9, pop = t.big ? 1 + Math.max(0, 0.25 - t.t) * 3 : 1 + (t.n > 1 ? 0.06 * t.n : 0) + (t.pop || 0) * 0.22, up = 46 + k * 34 + (t.row || 0) * 15;
     c.globalAlpha = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
     c.font = `800 ${Math.round((t.big ? 21 : 14) * pop)}px "Trebuchet MS", "Segoe UI", sans-serif`;
-    c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(t.str, tx + t.ox, ty - 46 - k * 34); c.fillStyle = t.color; c.fillText(t.str, tx + t.ox, ty - 46 - k * 34);
+    c.lineWidth = 4; c.strokeStyle = INK; c.strokeText(t.str, tx + t.ox, ty - up); c.fillStyle = t.color; c.fillText(t.str, tx + t.ox, ty - up);
   }
   c.globalAlpha = 1; if (goal && !ui.blocking()) pointTo(c, goal); if (net.on) for (const h of heroes()) if (h !== mine()) pointTo(c, h, heroCol(h));
   G.mapT -= dt; if (G.mapT <= 0) { G.mapT = 0.3; ui.minimap(G, P, heroes().filter((h) => h !== P), heroCol); }
