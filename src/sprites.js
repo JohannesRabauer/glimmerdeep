@@ -800,6 +800,14 @@ export function drawPortrait(canvas, who, cls, t = 0, gear = null) {
   else { const L = NPC_LOOK[who] || NPC_LOOK.oma; if (L[0] === 'folk') { c.scale(s * 1.15, s * 1.15); drawFolk(c, who, t); } else if (L[0] === 'hero') { c.scale(s * 1.2, s * 1.2); drawHero(c, L[1], { t, face: 1, calm: 1, pal: palOf(who) }); } else { const z = s * (BOSS_NPC[who] ? 1 : 0.81 * L[2]); c.scale(z, z); drawCreature(c, L[0], L[1], t); } }
   c.restore();
   // a lantern from the upper left, the dark from the lower right: portraits stand in the same light as the game
+  lamplight(c, w, h);
+}
+/** A monster's face for a poster: no colours left, only ink on paper. */
+export function drawMugshot(canvas, d, t) {
+  const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height, s = w / 78; c.clearRect(0, 0, w, h); c.save(); c.translate(w / 2, h * 0.84); c.scale(s, s); drawCreature(c, d.shape, d.color, t, { scale: d.r > 0.45 ? 0.95 : 1.25, face: 1 }); c.restore();
+  c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(96,58,26,0.42)'; c.fillRect(0, 0, w, h); c.restore(); lamplight(c, w, h);
+}
+function lamplight(c, w, h) {
   c.save(); c.globalCompositeOperation = 'source-atop'; const g = c.createLinearGradient(w * 0.2, h * 0.08, w * 0.8, h * 0.95); g.addColorStop(0, 'rgba(255,222,160,0.34)'); g.addColorStop(0.38, 'rgba(255,200,130,0.05)'); g.addColorStop(0.6, 'rgba(12,6,34,0.14)'); g.addColorStop(1, 'rgba(10,4,30,0.62)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.restore();
 }
 /** What the old watchmen were buried in: no two of the horde look quite the same. */

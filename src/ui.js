@@ -2,7 +2,7 @@
 import { ENEMIES, deepOf, FLOORS_PER_ACT as FPA, MODES, CLASSES, CLASS_ORDER, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, temperPrice, orderPrice, xpNeed } from './data.js';
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';
-import { drawPortrait, itemIcon } from './sprites.js';
+import { drawMugshot, drawPortrait, itemIcon } from './sprites.js';
 import { PASSIVES, PASSIVE_MAX, SKILLS, skillOf, runeOn } from './tree.js';
 import { RUNES, SLOT_LEVEL, runeLevel } from './skills.js';
 import { BOX, LAMPS, ROOTS, shy, treeArt } from './bough.js';
@@ -394,7 +394,8 @@ const PANELS = {
   board(P) {
     const l = A.boardList(), got = claimed ? `<div class="page"><b>${claimed.icon} ${L(claimed.title)}</b><p>${L(claimed.done)}</p></div>` : '';
     const act = l.active.sort((a, b) => (P.q[b] >= A.qdef(b).n) - (P.q[a] >= A.qdef(a).n));
-    return [tr(P.town ? 'board1' : 'board0'), `${got}${act.length ? `<h3 class="treeh">${tr('q_active')}</h3>` + act.map((id) => questRow(P, id, true)).join('') : ''}<h3 class="treeh">${tr('q_open')}</h3>${l.open.map((id) => questRow(P, id, true)).join('')}<p class="hint">${tr('q_hint')}</p><h3 class="treeh">${tr('builds')} · 🪙 ${P.gold}</h3><p class="hint">${tr('builds_d')}</p>${BUILDS.map((b) => { const has = P.built.includes(b.id); return `<div class="shoprow${has ? ' ready' : ''}"><div><b>${b.icon} ${L(b.name)}</b><p>${L(has ? b.done : b.text)}</p><p class="perk">${L(b.perk)}</p></div>${has ? '<b class="tick">✓</b>' : `<button class="btn${P.gold >= b.cost ? ' go' : ''}" data-act="build:${b.id}">${b.cost} 🪙</button>`}</div>`; }).join('')}`];
+    const g = A.lead().grudge, bill = g ? `<div class="wanted"><canvas width="132" height="120" data-mob="${g.t}"></canvas><div><small>${tr('wanted')}</small><b>${L(nameOf(g))}</b><p>${L(ENEMIES[g.t].name)}, ${L(rankOf(g))}. ${tr(g.n > 1 ? 'wanted_n' : 'wanted_1', { n: g.n })} ${tr('wanted_f', { n: g.f })}</p><p class="quip">${tr('wanted_q' + (g.i % 4))}</p></div></div>` : '';
+    return [tr(P.town ? 'board1' : 'board0'), `${bill}${got}${act.length ? `<h3 class="treeh">${tr('q_active')}</h3>` + act.map((id) => questRow(P, id, true)).join('') : ''}<h3 class="treeh">${tr('q_open')}</h3>${l.open.map((id) => questRow(P, id, true)).join('')}<p class="hint">${tr('q_hint')}</p><h3 class="treeh">${tr('builds')} · 🪙 ${P.gold}</h3><p class="hint">${tr('builds_d')}</p>${BUILDS.map((b) => { const has = P.built.includes(b.id); return `<div class="shoprow${has ? ' ready' : ''}"><div><b>${b.icon} ${L(b.name)}</b><p>${L(has ? b.done : b.text)}</p><p class="perk">${L(b.perk)}</p></div>${has ? '<b class="tick">✓</b>' : `<button class="btn${P.gold >= b.cost ? ' go' : ''}" data-act="build:${b.id}">${b.cost} 🪙</button>`}</div>`; }).join('')}`];
   },
   slips() {
     const o = A.G.offer || { f: 0, l: [] }, have = A.lead().slips || [];
@@ -711,6 +712,7 @@ export function initUI(api) {
   setInterval(() => {
     animT += 0.05; if (stale && !held) { stale = false; if (panel && (panel !== 'room' || !(document.activeElement && document.activeElement.tagName === 'INPUT'))) { render(); if (document.body.classList.contains('pad') || document.body.classList.contains('keys')) remark($('modal')); } }
     if (!$('title').hidden) $('title').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT, cv.dataset.slot ? (A.slots().heroes[cv.dataset.slot] || {}).equip : null));
+    if (panel === 'board') $('modal').querySelectorAll('canvas[data-mob]').forEach((cv) => drawMugshot(cv, ENEMIES[cv.dataset.mob], animT));
     if (panel === 'join') $('modal').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT, null));
     const P = A.getP(), dt = Math.min(0.2, (performance.now() - lastA) / 1000); lastA = performance.now(); sceneT += dt;
     if (!$('title').hidden) { const bg = $('title').querySelector('.bg'); if (bg) paintScene(bg, 'title', animT * 0.8, { lights: Number(bg.dataset.lights), gfx: gfx() }); }
