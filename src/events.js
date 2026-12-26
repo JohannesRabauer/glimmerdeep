@@ -65,10 +65,11 @@ export function events(K) {
       for (let i = 0; i < 3; i++) ring(p.x, p.y, REACH + i * 2.4, '#ffd080', 0.5 + i * 0.25); for (const h of heroes()) if (!h.dead) as(h, () => heal(h.maxHp * 0.3)); return as(by[0], () => calm(true));
     }
     if (v.next > 0) return; v.next = 3.6; const here = G.enemies.filter((e) => !e.dead && !e.def.prop && dist(e, p) < 9).length; if (here > 9 || VIGIL - v.t < 3) return;
-    const kinds = [...new Set(G.map.spawns.map((s) => s.type))].filter((t) => t !== 'thief'); if (!kinds.length) return; const n = 3 + Math.floor(v.t / 9);
+    const kinds = [...new Set(G.map.spawns.map((s) => s.type))].filter((t) => t !== 'thief'); if (!kinds.length) return; const n = 3 + Math.floor(v.t / 9), afar = (d) => d.ai === 'shoot' || d.ai === 'cast', near = kinds.filter((t) => !afar(K.ENEMIES[t])); let far = G.enemies.filter((e) => !e.dead && afar(e.def) && dist(e, p) < 9).length; // never a whole firing squad: whoever stands in the light has nowhere to hide
     for (let i = 0, tries = 0; i < n && tries < 40; tries++) {
       const a = rnd() * TAU, r = 5 + rnd() * 2.5, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (!canStand(x, y, 0.4) || !los(p.x, p.y, x, y)) continue; i++;
-      const e = mkEnemy(kinds[Math.floor(rnd() * kinds.length)], x, y, i === 1 && v.t > VIGIL * 0.55 && !v.big && (v.big = 1)); e.awake = true; G.enemies.push(e); burst(x, y, '#5a2a8a', 10, false); dust(x, y, 0.6, 5);
+      let t = kinds[Math.floor(rnd() * kinds.length)]; if (afar(K.ENEMIES[t]) && ++far > 3) { if (!near.length) return; t = near[Math.floor(rnd() * near.length)]; }
+      const e = mkEnemy(t, x, y, i === 1 && v.t > VIGIL * 0.55 && !v.big && (v.big = 1)); e.awake = true; e.cd = 0.7 + i * 0.55 + rnd() * 0.4; G.enemies.push(e); burst(x, y, '#5a2a8a', 10, false); dust(x, y, 0.6, 5);
     }
     sfx('wail');
   }

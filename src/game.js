@@ -32,7 +32,7 @@ import { pack, sumOf, unpackBits } from './resume.js';
 
 const KEY = 'funkeltief-save-v1'; // the game's old name: renaming this would lose every saved hero
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at', 'grudge', 'slips'];
+const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at', 'grudge', 'slips', 'closed'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
@@ -185,7 +185,7 @@ function migrate(h) {
     h.sv = 4;
   }
   if (h.sv === 4) { newSkills(h); for (const c in h.mates || {}) newSkills({ cls: c }, h.mates[c]); h.sv = 5; }
-  if (h.grudge) h.grudge = GR.cleanGrudge(h.grudge); if (h.slips) h.slips = h.at && h.at.f > CAMPAIGN_FLOORS ? SL.cleanSlips(h.slips) : []; return h;
+  if (h.grudge) h.grudge = GR.cleanGrudge(h.grudge); if (h.closed) h.closed = Array.isArray(h.closed) ? h.closed.slice(-12).map(GR.cleanGrudge).filter(Boolean) : []; if (h.slips) h.slips = h.at && h.at.f > CAMPAIGN_FLOORS ? SL.cleanSlips(h.slips) : []; return h;
 }
 /** Heroes from before the runes: the ranks stay with the slots, and the specialisation they had is now a rune. */
 function newSkills(h, r = h) {
@@ -566,7 +566,7 @@ const seen = (x, y) => G.explored[Math.floor(y) * G.map.w + Math.floor(x)] === 1
 // ------------------------------------------------------------------ fx
 /** Words and numbers that rise from the spot. Quick small hits on the same creature add up to one growing number, and whatever comes up beside something fresh takes the row above it. */
 function text(x, y, str, color, big) {
-  const ox = (rnd() - 0.5) * 20, s = pick(String(str)), num = !big && /^\d+$/.test(s); let row = 0;
+  const ox = (rnd() - 0.5) * 20, s = pick(String(str)), num = !big && /^-?\d+$/.test(s); let row = 0;
   for (const o of G.texts) {
     if (o.t > 0.34 || Math.abs(o.x - x) + Math.abs(o.y - y) > 0.9) continue;
     if (num && o.sum && o.color === color && Math.abs(o.x - x) + Math.abs(o.y - y) < 0.35 && o.n < 8) { o.sum += Number(s); o.str = String(o.sum); o.n++; o.t = Math.min(o.t, 0.12); o.pop = 1; return; }
@@ -1145,7 +1145,7 @@ function remember(e) {
 }
 /** The bill is paid: it leaves behind what it had been saving up. */
 function settled(e) {
-  const g = e.nem; if (lead.grudge === g) { lead.grudge = null; lead.flags.nemw = g.i + 1; } ui.toast('☠ ' + L(GR.nameOf(g)) + ': „' + L(GR.lastWords()) + '“'); sfx('win'); flash(e.x, e.y, 300, '#ffd84d', 0.6); ring(e.x, e.y, 3, '#ffd84d', 0.5);
+  const g = e.nem; if (lead.grudge === g) { lead.grudge = null; lead.flags.nemw = g.i + 1; lead.closed = [...(lead.closed || []), { ...g, f: G.floor }].slice(-12); } ui.toast('☠ ' + L(GR.nameOf(g)) + ': „' + L(GR.lastWords()) + '“'); sfx('win'); flash(e.x, e.y, 300, '#ffd84d', 0.6); ring(e.x, e.y, 3, '#ffd84d', 0.5);
   dropItem(e.x, e.y, { minRar: Math.min(3, 1 + g.n), luck: 0.5 }); dropGold(e.x, e.y, 5 + 2 * Math.min(5, g.n));
 }
 function nearestEnemy(range) {
@@ -1290,7 +1290,7 @@ ring = net.shared('ring', ring); burst = net.shared('burst', burst); flash = net
 gore = net.shared('gore', gore, 'e', (e, n, big) => [{ x: e.x, y: e.y, def: { shape: e.def.shape, color: e.def.color } }, n, big]); sparks = net.shared('sparks', sparks, 'e', (e, a, c) => [{ x: e.x, y: e.y, r: e.r }, a, c]); image = net.shared('image', image, 'e', (o, form, dur) => [{ x: o.x, y: o.y }, form, dur]);
 shake = net.shared('shake', shake, 'P'); kick = net.shared('kick', kick, 'only'); rumble = net.shared('rumble', rumble, 'only'); pain = net.shared('pain', pain, 'only');
 const pw = powers({ G, rnd, TAU, EL, MINIONS, L, dist, walk, canStand, los, moveEnt, bodyR, freeBody, text, ring, burst, shake, flash, rumble, kick, fxp, dust, debris, spike, mark, crack, gust, impact, sweep, scare, image, along, addBuff, heal, applyEl, freeze, hitEnemy, novaAt, playerShot, nearestEnemy, drop, dropGold, sfx, wake, wave, heroes, as, getAim, pv, friend, get P() { return P; }, fire: (s, i, m, aim) => fire(s, i, m, aim, 1) });
-const fate = events({ G, rnd, TAU, dist, walk, canStand, los, nav, fieldTo, clearSpot, mkEnemy, enemyShot, hurtPlayer, heroes, as, ring, burst, flash, shake, sfx, text, dust, fxp, heal, drop, dropGold, dropItem, tr, S, toast: (s) => tell(s), banner: (a, b) => announce(a, b), get P() { return P; } });
+const fate = events({ ENEMIES, G, rnd, TAU, dist, walk, canStand, los, nav, fieldTo, clearSpot, mkEnemy, enemyShot, hurtPlayer, heroes, as, ring, burst, flash, shake, sfx, text, dust, fxp, heal, drop, dropGold, dropItem, tr, S, toast: (s) => tell(s), banner: (a, b) => announce(a, b), get P() { return P; } });
 const relic = relics({ G, rnd, TAU, L, dist, los, text, ring, burst, flash, sfx, fxp, addBuff, heal, applyEl, hitEnemy, novaAt, playerShot, getAim, curForm, foes: pw.foes, spawn: pw.spawn, get P() { return P; }, fire: (s, i, m, aim) => fire(s, i, m, aim, 1) });
 const handAim = () => P.aim === 'pad' && !!P.pad && Math.hypot(P.pad.ax, P.pad.ay) > 0.35;
 export function cast(i) {

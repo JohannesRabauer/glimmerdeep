@@ -131,6 +131,7 @@ export const UI = {
   slips_q1: ['„Bitte leserlich. Letztes Mal haben wir den Falschen gefressen.“', '“Legibly, please. Last time we ate the wrong one.”'],
   slips_q2: ['Auf dem Formular steht: Ausfertigung für den Abgrund, Durchschlag für die Hinterbliebenen.', 'The form says: top copy for the Abyss, carbon copy for the bereaved.'],
   slips_q3: ['Jemand hat an den Rand geschrieben: „Nicht das Kleingedruckte nehmen!“ Jemand anderes: „Doch!“', 'Somebody has written in the margin: “Don’t take the Small Print!” Somebody else: “Do!”'],
+  closed: ['Erledigte Fälle', 'Closed Cases'], closed_f: ['erledigt, Ebene {n}', 'settled, floor {n}'],
   wanted: ['Gesucht', 'Wanted'],
   wanted_1: ['Hat dich einmal umgehauen.', 'Knocked you out once.'], wanted_n: ['Hat dich {n}-mal umgehauen.', 'Knocked you out {n} times.'], wanted_f: ['Zuletzt auf Ebene {n} gesehen, beim Angeben.', 'Last seen on floor {n}, showing off.'],
   wanted_q0: ['Tot oder lebendig. Tot wäre uns lieber.', 'Dead or alive. We’d prefer dead.'],

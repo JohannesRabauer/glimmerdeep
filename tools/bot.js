@@ -42,6 +42,7 @@ let lastFloor = -1, minHp = 1, bossT = 0, bossMin = 1, goal = null;
 function botTick() {
   const G = FT.G, P = FT.P, k = FT.keys;
   if (!P) return;
+  if (G.offer) { const l = [...document.querySelectorAll('.slip')]; if (l.length) l[Math.floor(Math.random() * l.length)].click(); } // the Abyss wants a signature
   // click through dialogs and overlays
   if (!document.getElementById('dialog').hidden) document.getElementById('dialog').click();
   if (!document.getElementById('story').hidden) document.getElementById('storySkip').click();
