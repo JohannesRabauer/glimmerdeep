@@ -10,6 +10,7 @@ import { FOLLOWERS, MAX_COMPANY } from './quests.js';
 import { mini } from './mini.js';
 import { BUILDS } from './tales.js';
 import { paintScene } from './scenes.js';
+import { REEL, stay } from './films.js';
 import { BTN, BTN_NAME } from './pads.js';
 import { cloud, guest } from './cloud.js';
 import { legendOf } from './relics.js';
@@ -27,6 +28,7 @@ let opener = null, hand = null;
 let skSlot = 0, skSel = null, skFresh = 99; // skill book: the slot and the skill in hand, and the level it was last looked at
 /** Playing online: what has been typed in on the way to somebody's room, why it did not work, and scenes that wait for the one before them. */
 let nCode = '', nHero = null, nWhy = '', nBusy = false, queue = [], stale = false, held = false;
+let shownT = 0, cues = [], reeling = false, lastA = 0; // the film that is running
 let claimed = null, toastT = 0, frameN = 0, animT = 0;
 const cache = new Map();
 function set(el, key, val) { const k = el.id + key; if (cache.get(k) === val) return; cache.set(k, val); if (key === 'text') el.textContent = val; else if (key === 'html') el.innerHTML = val; else if (key === 'hidden') el.hidden = val; else el.style[key] = val; }
@@ -48,7 +50,11 @@ export const ui = {
   allows: (second) => !A.getMate() || opener == null || opener === second || !A.hasDevice(opener),
   busy() { ui.toast('✋ ' + tr('menu_busy', { p: tr(opener ? 'p2' : 'p1') })); sfx('no'); },
   dialog(lines, cb) { if (A.net.on && (dlg || st)) return void queue.push(() => ui.dialog(lines, cb)); dlg = { lines, i: 0, cb, hand, by: A.isMate() }; opener = hand; $('dialog').hidden = false; showLine(); },
-  story(pages, cb) { if (A.net.on && (dlg || st)) return void queue.push(() => ui.story(pages, cb)); opener = null; st = { pages, i: 0, cb }; $('story').hidden = false; showStory(); },
+  story(pages, cb, own) { if (A.net.on && (dlg || st)) return void queue.push(Object.assign(() => ui.story(pages, cb), { film: !cb && pages[0].film })); opener = null; st = { pages, i: 0, cb, own }; $('story').hidden = false; showStory(); reel(); },
+  /** A film covers the whole screen, so nobody has to draw the world behind it. */
+  film: () => !!(st && st.pages[st.i].film),
+  /** Ends the film that is running: online, everybody comes back to the world together. */
+  cut() { if (st && st.pages[st.i].film && !st.own) endStory(); else queue = queue.filter((q) => !q.film); },
   /** Everything new comes up out of the dark. */
   fade() { const f = $('fade'); f.classList.remove('run'); void f.offsetWidth; f.classList.add('run'); },
   asleep(cb, falls = 0) { // whoever falls for the third time on one floor is offered an easier level
@@ -65,7 +71,7 @@ export const ui = {
   page(idx) { sel = idx; ui.open('page'); },
   open(name, second, dev) { if (name === 'skills') A.learn('points'); opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; if (name === 'skills') A.as(who, () => { const h = A.getP(); skSlot = 0; skSel = h.load[0]; skFresh = h.skSeen; h.skSeen = Math.max(h.skSeen, h.level); A.seen(); ui.dirty = true; }); bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
-  escape() { if (ui.blocking() && !ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) return mini.cancel(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu', A.kbSecond()); },
+  escape() { if (ui.blocking() && !ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) return mini.cancel(); if (st && st.pages[st.i].film) return endStory(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu', A.kbSecond()); },
   advance() { if (!ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
   /** The keyboard in menus: arrows (or WASD, Tab) move the light, Enter, Space or E press it, and I, K, L close what they opened. */
   key(e) {
@@ -153,6 +159,8 @@ function neighbour(lay, on, dir) {
 function isBetter(item, P) { const cur = P.equip[item.slot]; return !cur || itemPower(item) > itemPower(cur); }
 function wake() { const cb = sleeping; sleeping = null; $('sleep').hidden = true; if (cb) cb(); }
 
+const filmName = (r) => (r.k ? tr('film_' + r.k, { s: L(r.name) }) : L(r.name || STORY.LIGHTS[r.a]));
+
 // ------------------------------------------------------------------ dialog + story
 function showLine() {
   const ln = dlg.lines[dlg.i];
@@ -166,15 +174,28 @@ function nextLine() { sfx('ui'); if (++dlg.i >= dlg.lines.length) { const d = dl
 function next() { if (queue.length && !dlg && !st) queue.shift()(); }
 function showStory() {
   const p = st.pages[st.i], prev = st.pages[st.i - 1];
+  const film = !!p.film; $('story').classList.toggle('film', film); shownT = 0; cues = film && Array.isArray(p.cue) ? p.cue.filter(Array.isArray).slice(0, 20) : [];
   if (!prev || prev.scene !== p.scene) { sceneT = 0; $('storyArt').classList.remove('in'); void $('storyArt').offsetWidth; $('storyArt').classList.add('in'); }
-  typed = 0; $('storyText').innerHTML = '<span></span><i></i>'; typeOn();
+  typed = film ? 1e9 : 0; $('storyText').innerHTML = '<span></span><i></i>'; typeOn();
   $('storyDots').textContent = st.pages.map((_, i) => (i === st.i ? '●' : '○')).join(' ');
   $('storyNext').textContent = tr(st.i === st.pages.length - 1 ? 'start' : 'next');
   $('storySkip').textContent = tr('skip');
 }
 // the unread rest is laid out invisibly, so the lines do not jump while typing
 function typeOn() { const s = L(st.pages[st.i]), e = $('storyText'); typed = Math.min(s.length, typed); e.children[0].textContent = s.slice(0, Math.floor(typed)); e.children[1].textContent = s.slice(Math.floor(typed)); }
-function endStory() { const cb = st.cb; st = null; $('story').hidden = true; if (cb) cb(); next(); }
+/** Films move on by themselves, once there was time to read; the sounds come at their second. */
+function tickFilm(dt) {
+  const p = st.pages[st.i]; if (!p.film) return; shownT += dt;
+  while (cues.length && cues[0][0] <= shownT) sfx(String(cues.shift()[1]));
+  if (shownT >= stay(p, L(p))) { if (++st.i >= st.pages.length) endStory(); else showStory(); }
+}
+/** Paints the scene as often as the screen can show it. */
+function reel() { if (!st) { reeling = false; return; } if (reeling === (reeling = true)) return; const go = () => { if (!st) { reeling = false; return; } requestAnimationFrame(go); paintStory(); }; requestAnimationFrame(go); }
+function paintStory() {
+  const P = A.getP(); if (!P) return; const p = st.pages[st.i], more = { cls: P.cls, gear: P.equip }, t = sceneT + Math.min(0.2, (performance.now() - lastA) / 1000);
+  paintScene($('storyArt'), p.scene, t, p.film ? { ...p, ...more, crew: A.crew(), who: L(CLASSES[P.cls].name), calm: !A.G.settings.shake } : { ...more, lights: p.lights, close: p.close });
+}
+function endStory() { if (!st) return; const cb = st.cb; st = null; $('story').hidden = true; if (cb) cb(); next(); }
 function nextStory() { const len = L(st.pages[st.i]).length; if (typed < len) { typed = len; return typeOn(); } sfx('ui'); if (++st.i >= st.pages.length) endStory(); else showStory(); }
 
 // ------------------------------------------------------------------ hud
@@ -408,10 +429,11 @@ const PANELS = {
     return [tr('skills'), `${whose('skills')}<p class="points">${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })} · <b>${tr('points', { n: P.points })}</b></p><div class="sslots">${slots}</div><div class="skcols"><div><h3 class="treeh">${tr('all_skills')}</h3><div class="pool">${pool}</div><div class="widepas"><h3 class="treeh">${tr('passives')}</h3>${pas}</div></div><div id="skSide">${side}</div></div><div class="slimpas"><h3 class="treeh">${tr('passives')}</h3>${pas}</div><p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
   },
   book(P) {
-    const tabs = ['quests', 'pages', 'world', 'controls'].map((t) => `<button class="tab${bookTab === t ? ' on' : ''}" data-act="tab:${t}">${tr(t)}</button>`).join('');
+    const tabs = ['quests', 'pages', 'films', 'world', 'controls'].map((t) => `<button class="tab${bookTab === t ? ' on' : ''}" data-act="tab:${t}">${tr(t)}</button>`).join('');
     let body = '';
     if (bookTab === 'quests') { const ids = Object.keys(P.q); body = (ids.length ? ids.map((id) => questRow(P, id, false)).join('') : `<p class="hint">${tr('q_none')}</p>`) + `<p class="hint">${tr('q_stats', { n: P.qd.length, b: P.bounties, s: P.saved.length })}</p>`; }
     else if (bookTab === 'pages') body = STORY.PAGES.map((p, i) => (P.pages.includes(i) ? `<div class="page"><b>${i + 1}. ${L(p.t)}</b><p>${L(p)}</p></div>` : `<div class="page dim"><b>${i + 1}. ???</b><p>${tr('page_missing', { n: floorOfPage(i) })}</p></div>`)).join('');
+    else if (bookTab === 'films') body = `<p class="hint">${tr('films_d')}</p>` + ACTS.map((a, n) => { const l = REEL.filter((r) => r.act === n), got = l.filter((r) => r.seen(P)); return `<div class="page${got.length ? '' : ' dim'}"><b>${tr('act', { n: n + 1 })}</b><div class="films">${got.map((r) => `<button class="btn small" data-act="film:${r.id}">▶ ${filmName(r)}</button>`).join('')}</div>${got.length < l.length ? `<p>${tr('films_more', { n: l.length - got.length })}</p>` : ''}</div>`; }).join('');
     else if (bookTab === 'world') body = STORY.WORLD.map((p) => `<div class="page"><b>${L(p.t)}</b><p>${L(p)}</p></div>`).join('') + `<p class="hint">${tr('kills', { n: P.kills })}</p>`;
     else body = `<div class="page"><p>🖥️ ${tr('ctrl_pc')}</p></div><div class="page"><p>🎮 ${tr('ctrl_pad')}</p></div><div class="page"><p>📱 ${tr('ctrl_touch')}</p></div>`;
     return [tr('book'), `<div class="tabs">${tabs}</div>${body}`];
@@ -523,6 +545,7 @@ function act1(a) {
     case 'rune': A.setRune(arg, +arg2); break;
     case 'pas': A.pasUp(+arg); break;
     case 'respec': A.respec(); break;
+    case 'film': { const r = REEL.find((q) => q.id === arg); if (!r) return; ui.close(); ui.story(r.pages, () => { bookTab = 'films'; ui.open('book', A.kbSecond()); }, true); return; }
     case 'tab': bookTab = arg; sfx('ui'); break;
     case 'lang': A.changeLang(arg); cache.clear(); ui.dirty = true; break;
     case 'toggle': A.setSetting(arg, !A.G.settings[arg]); sfx('ui'); break;
@@ -648,6 +671,7 @@ export function initUI(api) {
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) return ui.close(); const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });
   $('sleep').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset?.act === 'easier') A.setDiff(A.diffNow() - 1); wake(); });
   $('dialog').addEventListener('click', () => nextLine());
+  $('storyArt').addEventListener('click', () => { if (st && st.pages[st.i].film) nextStory(); });
   $('storyNext').onclick = () => nextStory(); $('storySkip').onclick = () => { sfx('ui'); endStory(); };
   $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) titleAct(b.dataset.t); });
   document.addEventListener('contextmenu', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
@@ -659,7 +683,7 @@ export function initUI(api) {
   // a short buzz on every button press on phones
   document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && e.target.closest('button') && navigator.vibrate && e.isTrusted) navigator.vibrate(8); }, true);
   // small animated portraits (title parade, class cards, dialog, story)
-  let lastA = performance.now();
+  lastA = performance.now();
   setInterval(() => {
     animT += 0.05; if (stale && !held) { stale = false; if (panel && (panel !== 'room' || !(document.activeElement && document.activeElement.tagName === 'INPUT'))) { render(); if (document.body.classList.contains('pad') || document.body.classList.contains('keys')) remark($('modal')); } }
     if (!$('title').hidden) $('title').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT, cv.dataset.slot ? (A.slots().heroes[cv.dataset.slot] || {}).equip : null));
@@ -667,6 +691,6 @@ export function initUI(api) {
     const P = A.getP(), dt = Math.min(0.2, (performance.now() - lastA) / 1000); lastA = performance.now(); sceneT += dt;
     if (!$('title').hidden) { const bg = $('title').querySelector('.bg'); if (bg) paintScene(bg, 'title', animT * 0.8, { lights: Number(bg.dataset.lights) }); }
     if (dlg && P) drawPortrait($('dlgFace'), $('dialog').dataset.who, P.cls, animT, P.equip);
-    if (st && P) { const p = st.pages[st.i]; paintScene($('storyArt'), p.scene, sceneT, { cls: P.cls, gear: P.equip, lights: p.lights, close: p.close }); if (typed < L(p).length) { typed += dt * 48; typeOn(); } }
+    if (st && P) { const p = st.pages[st.i]; if (typed < L(p).length) { typed += dt * 48; typeOn(); } tickFilm(dt); }
   }, 50);
 }

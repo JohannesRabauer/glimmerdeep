@@ -539,6 +539,7 @@ const HIRED = {
   nessa: { cloth: '#8ab4cc', trim: '#ffffff', skin: '#d9e2ec', hair: '#eef6ff', shoe: '#3a4a5c' },
 };
 export const palOf = (id) => HIRED[id] || null;
+export const clothOf = (cls) => HERO[cls] || HERO.knight;
 export const NPC_LOOK = {
   oma: ['oma', '#b78cff', 1.08], krims: ['krims', '#7a5a45', 1.0], ratqueen: ['ratmother', '#c9a08a', 1.2], knollo: ['knoll', '#d9534f', 1.15],
   crab: ['brack', '#ff6b5c', 1.15], kleckso: ['corvin', '#6a6ab0', 1.1], king: ['king', '#7f86b8', 1.15],

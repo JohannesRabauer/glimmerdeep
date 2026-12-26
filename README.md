@@ -70,6 +70,7 @@ Jede Klasse lernt acht Fähigkeiten und nimmt vier davon mit. Jede Fähigkeit ha
 
 **🎮 Drumherum**
 - Drei Schwierigkeitsgrade, jederzeit zu wechseln, und ein Übungsplatz mit Strohpuppen hinter jedem Dorf
+- 25 kurze Filme an den Wendepunkten der Geschichte, mit deinem eigenen Helden darin. In der Chronik kannst du sie noch einmal ansehen
 - Eigene Musik für jeden Ort und jeden Wächter
 - Zu zweit am selben Bildschirm, mit zwei Controllern oder Controller und Tastatur; ein- und aussteigen geht jederzeit
 - Online mit bis zu drei Freunden: Link verschicken, und jeder kommt mit dem eigenen Helden vom eigenen Gerät. Die Browser verbinden sich direkt, ohne Server und ohne Konto
@@ -138,6 +139,7 @@ Every class learns eight skills and carries four of them. Every skill has four r
 
 **🎮 Everything else**
 - Three levels of difficulty you can change at any time, and a training yard full of straw dummies behind each village
+- 25 short films at the turning points of the story, starring your own hero. You can watch them again in the chronicle
 - Music of its own for every place and every guardian
 - Two players on one screen, with two controllers or a controller and the keyboard; join and leave at any time
 - Online with up to three friends: send them a link, and everyone brings their own hero from their own device. The browsers connect directly, with no server and no account
@@ -194,6 +196,7 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `src/sprites.js`, `src/beasts.js` | heroes, villagers and props; enemies and guardians |
 | `src/scenery.js`, `src/scenes.js` | walls, floors, plants and houses; painted scenes |
 | `src/story.js`, `src/tales.js` | lore, dialogs and chronicle; cutscenes and village tales |
+| `src/films.js`, `src/shots.js` | the films: order, texts and sounds; the moving pictures |
 | `src/i18n.js` | interface texts in both languages |
 | `src/ui.js` | HUD, menus, dialogs, title screen |
 | `src/audio.js`, `src/music.js` | sound effects; the scores and the band that plays them |
@@ -210,6 +213,7 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `tools/relictest.js` | how much each legendary item changes a fight |
 | `tools/arena.js` | puts a hero in a room full of enemies to look at skills |
 | `tools/gallery.js` | a dressing room: every hero with every piece of equipment |
+| `tools/filmstrip.js` | shows a film as a strip of pictures, on any screen size |
 | `tools/duotest.js`, `tools/pads.js` | two players at once, the second one by a pretend controller |
 | `tools/crewtest.mjs` | how hard the game is for one, two, three or four; runs with Node |
 | `tools/pathtest.js`, `tools/deathtest.js` | whether anybody gets stuck, and whether anybody still hunts the hero after a death |

@@ -17,6 +17,12 @@ const T = await import('../src/tales.js');
 const SCN = [...(await import('node:fs')).readFileSync(new URL('../src/scenes.js', import.meta.url), 'utf8').matchAll(/^  (\w+)\(c, w, h, t/gm)].map((m) => m[1]);
 const full = { saved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], owned: ['tovin'], qd: ['hens'] };
 for (const p of [...T.INTRO, ...T.HOMECOMING.flat(), ...T.ending(full), ...T.ending({ saved: [1] }), ...T.ending({})]) { both(p, 'scene page'); ok(SCN.includes(p.scene), 'scene is painted: ' + p.scene); }
+{ // films: every shot is painted, every line has both languages, every sound exists
+  const F = await import('../src/films.js'), fs = await import('node:fs'), { SHOT_NAMES } = await import('../src/shots.js'), snd = fs.readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
+  ok(F.REEL.length === 25 && new Set(F.REEL.map((r) => r.id)).size === 25, 'five films for every act');
+  for (const r of F.REEL) { if (r.name) both(r.name, r.id); ok(!r.seen({ acts: 0, flags: {} }) && r.seen({ acts: 5, flags: {} }) && r.seen({ acts: 0, flags: { ['f_' + r.id]: 1 } }), 'shows up in the chronicle: ' + r.id); for (const p of r.pages) { ok(SHOT_NAMES.includes(p.scene), 'shot is painted: ' + p.scene); if (p.title) both(p.title, r.id + ' title'); else if (p.scene !== 'burst') both(p, r.id); for (const l of ['de', 'en']) { const s = F.stay(p, p[l]); ok(s >= 4 && s < 13, r.id + ': time to read'); } for (const [at, name] of p.cue || []) ok(snd.includes(`case '${name}'`) && at < F.stay(p, p.en), 'sound ' + name); } }
+  for (const b of ACTS.map((a) => a.boss)) ok(F.BEFORE[b] && F.AFTER[b], 'films for ' + b); ok(new Set(SHOT_NAMES).size === SHOT_NAMES.length, 'shots');
+}
 ok(T.HOMECOMING.length === 4 && T.NOTES.length === 5, 'a homecoming for every flame but the last, a note for every act');
 for (const t of [...T.TALES, ...T.CAMP]) for (const l of t.lines) { both(l, 'tale ' + t.id); ok(STORY.NPCS[l.who], 'speaker exists: ' + l.who); }
 for (const t of T.TALES) { ok(STORY.NPCS[t.npc], 'tale ' + t.id); t.when({ acts: 5, saved: [], owned: [], qd: [], flags: {} }); }

@@ -212,6 +212,8 @@ export function syncer(K) {
   S.announce = (a, b) => { everyone('banner', a, b || ''); K.screen.banner(pick(a), pick(b || '')); };
   /** A scene everybody sees. Each closes it for themselves; the world goes on once the host has. */
   S.sayAll = (l, cb, hold) => { everyone('dialog', l, 0); if (hold) S.holdT = 14; const f = once(() => { S.holdT = 0; if (cb) as(K.lead, cb); }, 30); as(K.lead, () => K.screen.dialog(l, f)); };
+  /** A film: the world waits, and when the host's is over it is over for everybody, so all are back in the world at the same moment. */
+  S.film = (pages, cb) => { everyone('story', pages); S.holdT = 60; const f = once(() => { S.holdT = 0; everyone('cut'); K.screen.cut(); if (cb) as(K.lead, cb); }, 60); K.screen.story(pages, f); };
   S.ui = {
     toast: (m) => (far() ? say(K.P, 'toast', m) : K.screen.toast(pick(m))), banner: (a, b) => (far() ? say(K.P, 'banner', a, b || '') : K.screen.banner(pick(a), pick(b || ''))),
     loot: (it, nr) => (far() ? say(K.P, 'loot', it) : K.screen.loot(it, nr)), dialog: (l, cb) => (far() ? say(K.P, 'dialog', l, ask(K.P, cb)) : K.screen.dialog(l, cb)),
@@ -319,7 +321,7 @@ export function syncer(K) {
       case 'toast': return U.toast(pick(String(a))); case 'banner': return U.banner(pick(String(a)), pick(String(b || '')));
       case 'loot': { const it = cleanItem(a); if (it) U.loot(it); return; } case 'got': { const it = cleanItem(a); if (it) U.got(it); return; }
       case 'dialog': { const l = lines(a).filter((x) => own(NPCS, x.who)); if (l.length) U.dialog(l, cb(b)); else cb(b)(null); return; }
-      case 'story': { const l = lines(a).filter((x) => typeof x.scene === 'string'); if (l.length) U.story(l); return; }
+      case 'story': { const l = lines(a).filter((x) => typeof x.scene === 'string'); if (l.length) U.story(l); return; } case 'cut': return U.cut();
       case 'open': if (['shop', 'board', 'company', 'way'].includes(a)) { G.way = int(b, 0, 4, 0); U.open(a); } return;
       case 'page': return U.page(int(a, 0, 24)); case 'asleep': return U.asleep(() => S.ask('wake'), 0); case 'awake': return U.awake();
       case 'mini': return K.minis(a, Array.isArray(b) ? b : [], cb(c));

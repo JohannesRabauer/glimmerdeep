@@ -1,6 +1,7 @@
 // Glimmerdeep – painted, animated scenes for the title screen, the intro and the cutscenes.
 import { drawHero, drawNpc, drawProp, drawCreature, ell as E, poly as P, drawStar as star, glow, INK } from './sprites.js';
 import { ACTS, CLASS_ORDER } from './data.js';
+import { paintShot } from './shots.js';
 const NAMES = ['Anselm', 'Greta', 'Till', 'Hanne', 'Nils', 'Jost', 'Odila', 'Emmerich', 'Ruven', 'Alma', 'Lene', 'Kuno', 'Birte', 'Wim', 'Elsbeth', 'Arno'];
 
 const TAU = Math.PI * 2;
@@ -176,8 +177,8 @@ const SCENES = {
 export const SCENE_NAMES = Object.keys(SCENES);
 /** Paints scene `id` at time t (seconds) over the whole canvas, sized to its element. o: { cls, gear, lights, close } */
 export function paintScene(canvas, id, t, o = {}) {
-  const k = Math.min(1.5, window.devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+  const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; const k = Math.min(1.5, window.devicePixelRatio || 1, o.film ? Math.sqrt(1.1e6 / (w * h)) : 9); // films move all the time: not too many pixels
   if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
-  const c = canvas.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; (SCENES[id] || SCENES.village)(c, w, h, t, o);
+  const c = canvas.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.globalAlpha = 1; if (o.film) paintShot(c, w, h, t, o); else (Object.hasOwn(SCENES, id) ? SCENES[id] : SCENES.village)(c, w, h, t, o);
   const v = c.createRadialGradient(w / 2, h * 0.45, Math.min(w, h) * 0.35, w / 2, h * 0.5, Math.max(w, h) * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.7)'); c.fillStyle = v; c.fillRect(0, 0, w, h);
 }

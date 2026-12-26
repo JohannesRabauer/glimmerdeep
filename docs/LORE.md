@@ -1,6 +1,6 @@
 # Die Welt von Glimmerdeep · The World of Glimmerdeep
 
-The exact wording used in the game lives in `src/story.js` (main plot), `src/tales.js` (cutscenes, village tales, campfires) and `src/quests.js` (side quests, people). This page is the overview. It contains the whole plot, including the ending.
+The exact wording used in the game lives in `src/story.js` (main plot), `src/films.js` (short films before and after the guardians), `src/tales.js` (painted scenes, village tales, campfires) and `src/quests.js` (side quests, people). This page is the overview. It contains the whole plot, including the ending.
 
 **Tone:** grim and atmospheric, somewhere between Torchlight 2 and Diablo 3, for players from about 10 up to adults. Death is called death. Monsters are monsters. Violence is stated plainly and never dwelt on: a little blood, nothing worse, no swearing. The humour is dry and kind: it never laughs at grief, and it gets warmer the more flames are home.
 

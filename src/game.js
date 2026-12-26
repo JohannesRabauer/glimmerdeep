@@ -1,12 +1,13 @@
 // Glimmerdeep – game loop, combat, AI, input and rendering.
 import { HARD, MODES, eventOf,
-  ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, SLOTS, WAYS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
+  ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, WILD_FLOORS, SLOTS, WAYS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
   actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult, hordeSize, headShare,
   rollItem, itemName, itemPrice, potionPrice, bagPrice, temper, temperPrice, orderPrice,
 } from './data.js';
 import { generate, townMap, yardMap } from './dungeon.js';
 import { FOLLOWERS, homeLine, MAX_COMPANY, PEOPLE, QUESTS, questDef, rescueOf, TALK } from './quests.js';
 import * as TALES from './tales.js';
+import { WAY, DOOR, BEFORE, AFTER, FLAME } from './films.js';
 import { mini, lockGame, fishGame, pigGame } from './mini.js';
 import { PASSIVES, PASSIVE_MAX, SKILLS, skillOf, runeOn, newAt, effSkill } from './tree.js';
 import { RUNES, SLOT_LEVEL, runeLevel } from './skills.js';
@@ -406,8 +407,10 @@ function backTo(f, from) {
 function arrive(f) {
   const a = actOfFloor(f), act = ACTS[a], map = G.map;
   sfx('stairs');
-  const depth = f > CAMPAIGN_FLOORS;
-  announce(depth ? tr('depths') : L(zoneName(f)), tr('floor', { n: f }) + (map.boss ? ' · ' + L(BOSSES[act.boss].short) : ''));
+  const depth = f > CAMPAIGN_FLOORS, n = (f - 1) % FLOORS_PER_ACT, own = !depth && lead.acts === a;
+  const place = () => announce(depth ? tr('depths') : L(zoneName(f)), tr('floor', { n: f }) + (map.boss ? ' · ' + L(BOSSES[act.boss].short) : '')), again = () => { const ev = G.event, k = ev && 'ev_' + ev.kind; if (ev) announce(tr(k), tr(k + '_d')); else place(); };
+  place();
+  if (own && n === 0) film('way' + a, WAY[a], again); else if (own && n === WILD_FLOORS) film('door' + a, DOOR[a], again);
   save();
 }
 export const storyBoss = () => G.floor <= CAMPAIGN_FLOORS && isBossFloor(G.floor) && P.acts === actOfFloor(G.floor);
@@ -429,8 +432,8 @@ function drawSprout(c, it) {
 /** A hero who runs straight into a single tree or rock is led around it on the shorter side. */
 function roundTree(h, dx, dy, r) {
   const m = G.map; if (!m.big || !m.big.size) return; const a = Math.abs(dx) > Math.abs(dy) * 3, b = Math.abs(dy) > Math.abs(dx) * 3; if (!a && !b) return;
-  const l = Math.hypot(dx, dy), tx = Math.floor(h.x + (a ? Math.sign(dx) * (r + 0.1) : 0)), ty = Math.floor(h.y + (b ? Math.sign(dy) * (r + 0.1) : 0));
-  for (const o of [0, -1, 1]) { const x = tx + (b ? o : 0), y = ty + (a ? o : 0); if (!m.big.has(y * m.w + x)) continue; const s = a ? Math.sign(h.y - y - 0.5) || 1 : Math.sign(h.x - x - 0.5) || 1; if (a) { if (canStand(h.x, h.y + s * l, r)) h.y += s * l; } else if (canStand(h.x + s * l, h.y, r)) h.x += s * l; return; }
+  const l = Math.hypot(dx, dy), far = r + Math.max(0.1, l + 0.01), tx = Math.floor(h.x + (a ? Math.sign(dx) * far : 0)), ty = Math.floor(h.y + (b ? Math.sign(dy) * far : 0)); // whoever takes long steps stops further away
+  for (const o of [0, -1, 1]) { const x = tx + (b ? o : 0), y = ty + (a ? o : 0); if (!m.big.has(y * m.w + x)) continue; const s = a ? Math.sign(h.y - y - 0.5) || 1 : Math.sign(h.x - x - 0.5) || 1; for (const q of [l, l / 2, l / 4]) if (canStand(a ? h.x : h.x + s * q, a ? h.y + s * q : h.y, r)) { if (a) h.y += s * q; else h.x += s * q; break; } return; }
 }
 function moveEnt(e, dx, dy, r) {
   let moved = false;
@@ -822,12 +825,17 @@ function updateEnemy1(e, dt) {
     case 'bomb': if (e.warn && e.warn.t > e.warn.delay - 1) e.sq = 0.6 + Math.sin(e.t * 30) * 0.4; if (e.warn && e.warn.t >= e.warn.delay - 0.03) { e.dead = true; burst(e.x, e.y, '#b060d8', 14, false); sfx('slam'); } break;
   }
 }
+/** Shows a film to everybody, once per hero's story; the world waits for it. Afterwards, or at once if it was seen before, cb. */
+function film(id, pages, cb) {
+  if (lead.flags['f_' + id]) { if (cb && !/^(way|door)/.test(id)) cb(); return; }
+  lead.flags['f_' + id] = 1; if (net.host) net.film(pages, cb); else ui.story(pages, cb);
+}
 function wake(e) {
   if (e.boss) banter(true);
   e.awake = true;
   if (!e.boss) return;
   sfx('boss'); shake(0.5);
-  if (storyBoss() && !P.flags['pre' + e.type]) { P.flags['pre' + e.type] = 1; sayAll(STORY.BOSS_PRE[e.type], undefined, true); }
+  if (storyBoss() && !P.flags['pre' + e.type]) { P.flags['pre' + e.type] = 1; film('pre' + actOfFloor(G.floor), BEFORE[e.type], () => sayAll(STORY.BOSS_PRE[e.type], undefined, true)); }
 }
 function bossAI(e, tgt, d, dt, sp) {
   const def = e.def; if (e.state === 'idle' && fate.boss(e, dt)) return;
@@ -1026,7 +1034,7 @@ function bossDown(e) {
   const a = actOfFloor(G.floor);
   if (storyBoss()) {
     for (const h of heroes()) if (!h.guest) h.points++; ui.dirty = true; // a guest earns this one in their own story
-    G.sched.push({ own: P, t: 1.2, fn: () => sayAll(STORY.bossPost(e.type, P.saved), () => { G.props.push({ kind: 'light', x: e.x, y: e.y, color: ACTS[a].light, act: a }); ring(e.x, e.y, 3, ACTS[a].light, 0.8); }) });
+    G.sched.push({ own: P, t: 1.2, fn: () => film('post' + a, AFTER[e.type], () => sayAll(STORY.bossPost(e.type, P.saved), () => { G.props.push({ kind: 'light', x: e.x, y: e.y, color: ACTS[a].light, act: a }); ring(e.x, e.y, 3, ACTS[a].light, 0.8); })) });
   } else {
     const s = clearSpot(e.x, e.y, 3.5, heroes()); G.props.push({ kind: 'stairs', ...s });
     G.props.push({ kind: 'portal', ...clearSpot(e.x, e.y, 3.5, [...heroes(), s]) });
@@ -1908,8 +1916,8 @@ function touchProp(p, dt) {
       p.gone = true; P.acts = Math.max(P.acts, p.act + 1); G.lights = P.acts; sfx('win'); burst(p.x, p.y, p.color, 30); shake(0.4); flash(p.x, p.y, 500, p.color, 1);
       tell('🔥 ' + tr('gotlight', { s: L(STORY.LIGHTS[p.act]) }));
       save();
-      if (p.act === 4) G.sched.push({ own: P, t: 1.5, fn: () => ui.story(TALES.ending(P), () => { lead.town = 0; enterTown(); }) });
-      else G.props.push({ kind: 'portal', ...clearSpot(p.x, p.y, 2.6, [...heroes(), ...G.pickups]) });
+      if (p.act === 4) G.sched.push({ own: P, t: 1.5, fn: () => film('flame4', FLAME[4], () => ui.story(TALES.ending(P), () => { lead.town = 0; enterTown(); })) });
+      else G.sched.push({ own: P, t: 0.9, fn: () => film('flame' + p.act, FLAME[p.act]) }), G.props.push({ kind: 'portal', ...clearSpot(p.x, p.y, 2.6, [...heroes(), ...G.pickups]) });
     }
 }
 /** A small story this villager wants to tell. Hedda's briefing always comes first. */
@@ -2565,7 +2573,7 @@ function frame(now) {
   if (G.mode !== 'play' || !P) return;
   advance(dt); if (G.mode !== 'play' || !P) return;
   G.trauma = Math.max(0, G.trauma - dt * 1.7); { const q = Math.exp(-11 * dt); G.kick.x *= q; G.kick.y *= q; G.punch *= Math.exp(-9 * dt); }
-  draw(dt); ui.hud(G, P, mate);
+  if (!ui.film()) draw(dt); ui.hud(G, P, mate);
 }
 export function boot() {
   cvs = document.getElementById('game'); ctx = cvs.getContext('2d');
@@ -2579,7 +2587,7 @@ export function boot() {
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
   /** For a guest a button only asks the host; `give` is what has to be sent along. */
   const far = (id, fn, give = (...a) => a) => (...a) => (net.guest ? void net.ask(id, ...give(...a)) : fn(...a)), it1 = (it) => [it.id];
-  const api = { net, joinWorld, heroCol, diffNow: () => lead?.diff ?? 1, setDiff: (n) => { if (!net.guest) setDiff(n); }, setVol, buyOrder: far('buyOrder', buyOrder), buyTemper: far('buyTemper', buyTemper), seen: () => { if (net.guest) net.ask('seen'); }, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build: far('build', build), mini, hire: far('hire', hire), canHire, boardList, qdef, qTake: far('qTake', qTake), qClaim: (id) => { if (!net.guest) return qClaim(id); net.ask('qClaim', id); return qdef(id); }, dodge: () => as(mine(), dodge), eff, pasUp: far('pasUp', pasUp), respec: far('respec', respec), respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill: far('setSkill', setSkill), setRune: far('setRune', setRune), skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : mine(), fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(mine(), () => cast(i)), usePotion: () => as(mine(), usePotion), interact: () => as(net.on ? mine() : kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip: far('equip', equip, it1), sell: far('sell', sell, it1), sellMany: (ids) => { if (!net.guest) return sellMany(ids); net.ask('sellMany', [...ids]); return P.inv.reduce((a, q) => a + (ids.has(q.id) ? itemPrice(q) : 0), 0); }, rankUp: far('rankUp', rankUp), buyPotion: far('buyPotion', buyPotion), buyBag: far('buyBag', buyBag), enterFloor: far('floor', (f, from) => travel(() => enterFloor(f, from))), enterTown: far('home', () => travel(() => enterTown())), setSetting, changeLang, save, nameOf, input, curForm }; initUI(api);
+  const api = { net, joinWorld, heroCol, crew: () => { const me = mine(); return [me, ...heroes().filter((h) => h !== me)].map((h) => ({ cls: h.cls, gear: h.equip })); }, diffNow: () => lead?.diff ?? 1, setDiff: (n) => { if (!net.guest) setDiff(n); }, setVol, buyOrder: far('buyOrder', buyOrder), buyTemper: far('buyTemper', buyTemper), seen: () => { if (net.guest) net.ask('seen'); }, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build: far('build', build), mini, hire: far('hire', hire), canHire, boardList, qdef, qTake: far('qTake', qTake), qClaim: (id) => { if (!net.guest) return qClaim(id); net.ask('qClaim', id); return qdef(id); }, dodge: () => as(mine(), dodge), eff, pasUp: far('pasUp', pasUp), respec: far('respec', respec), respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill: far('setSkill', setSkill), setRune: far('setRune', setRune), skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : mine(), fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(mine(), () => cast(i)), usePotion: () => as(mine(), usePotion), interact: () => as(net.on ? mine() : kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip: far('equip', equip, it1), sell: far('sell', sell, it1), sellMany: (ids) => { if (!net.guest) return sellMany(ids); net.ask('sellMany', [...ids]); return P.inv.reduce((a, q) => a + (ids.has(q.id) ? itemPrice(q) : 0), 0); }, rankUp: far('rankUp', rankUp), buyPotion: far('buyPotion', buyPotion), buyBag: far('buyBag', buyBag), enterFloor: far('floor', (f, from) => travel(() => enterFloor(f, from))), enterTown: far('home', () => travel(() => enterTown())), setSetting, changeLang, save, nameOf, input, curForm }; initUI(api);
   const mouseUsed = () => { document.body.classList.remove('pad', 'keys'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
   window.addEventListener('gamepaddisconnected', () => { if (mate && !ui.blocking()) { ui.open('menu'); ui.own(null); ui.toast('🎮 ' + tr('pad_lost')); } });
   window.addEventListener('keydown', (e) => {
