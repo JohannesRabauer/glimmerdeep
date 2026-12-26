@@ -251,7 +251,7 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; back
 #sleep { background: radial-gradient(circle, rgba(60, 0, 8, 0.45), rgba(4, 0, 2, 0.92)); }
 
 /* ------------------------------------------------ title */
-.screen { position: fixed; inset: 0; z-index: 20; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px;
+.screen { position: fixed; inset: 0; z-index: 20; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 16px;
   background: radial-gradient(ellipse at 50% 108%, rgba(200, 90, 20, 0.35) 0, transparent 55%), radial-gradient(circle at 50% 34%, #2c1a22 0, #140e18 45%, #060408 100%); color: var(--text); text-align: center; }
 .screen::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.75) 100%); }
 .screen > * { position: relative; }
@@ -359,9 +359,10 @@ body.pad .padsel, body.keys .padsel { outline: 3px solid #ffe9a0; outline-offset
 /* wanted: whoever has brought the hero down hangs on the village board */
 .wanted { display: flex; align-items: center; gap: 16px; margin: 4px 0 16px; padding: 12px 18px 12px 12px; color: #3a2a1c; background: linear-gradient(170deg, #efe0bb, #d2ba8a); border: 1px solid var(--ink); border-radius: 3px; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 0 30px rgba(120, 80, 30, 0.35); transform: rotate(-0.6deg); }
 .wanted canvas { flex: none; width: 110px; height: 100px; border: 2px solid #6a4a2a; background: radial-gradient(circle at 40% 30%, #e8d5a8, #b99a66); } .wanted small { display: block; font: 700 13px/1 Georgia, serif; letter-spacing: 0.32em; text-transform: uppercase; color: #96271f; } .wanted b { display: block; margin: 5px 0 3px; font: 700 23px/1.1 Georgia, serif; } .wanted p { margin: 2px 0; font-size: 14px; font-weight: 400; color: #3a2a1c; } .wanted .quip { color: #6a4a2a; }
-@media (min-width: 900px) and (min-height: 700px) { .cards:not(.mini) .ccard { width: 126px; } .cards:not(.mini) .ccard canvas { width: 92px; height: 92px; } }
+@media (min-width: 900px) and (min-height: 700px) { .cards:not(.mini) { max-width: 960px; } .cards:not(.mini) .ccard { width: 126px; } .cards:not(.mini) .ccard canvas { width: 92px; height: 92px; } }
 .closed { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 8px 0 14px; } .closed div { position: relative; padding: 7px 6px 8px; text-align: center; color: #3a2a1c; background: linear-gradient(170deg, #d8caa6, #b7a279); border: 1px solid var(--ink); border-radius: 2px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5); } .closed div:nth-child(odd) { transform: rotate(-1deg); }
 .closed canvas { width: 66px; height: 60px; filter: grayscale(0.7); } .closed b { display: block; font: 700 13px/1.2 Georgia, serif; } .closed small { font-size: 11px; } .closed div::after { content: ''; position: absolute; left: 14%; right: 14%; top: 34px; height: 4px; background: #a02a20; opacity: 0.8; transform: rotate(-24deg); border-radius: 2px; }
+@media (max-width: 560px) { .screen:not([data-view="main"]) { padding-top: calc(56px + env(safe-area-inset-top)); } .choose { margin-top: 0; } }
 /* duty slips: paper on a clipboard */
 .slips { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 14px 0; } .slip { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 16px 12px 14px; font: inherit; font-size: 14px; line-height: 1.35; color: #3a2a1c; background: linear-gradient(170deg, #f1e4c2, #d9c497); border: 1px solid var(--ink); border-radius: 3px; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 0 26px rgba(120, 80, 30, 0.28); cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; }
 .slip:nth-child(1) { transform: rotate(-1.2deg); } .slip:nth-child(3) { transform: rotate(1deg); } .slip:hover, .slip.padsel { transform: translateY(-4px) rotate(0); box-shadow: 0 0 0 2px #f0c060, 0 12px 22px rgba(0, 0, 0, 0.6); }
