@@ -62,7 +62,10 @@ for (const id of CLASS_ORDER) {
     }
     let total = 0; for (let l = 1; l <= 40; l++) total += newAt(id, l).length; ok(total === 40, id + ' learns everything by level 40'); for (let l = 2; l <= 8; l++) ok(newAt(id, l).length, `${id} learns something on level ${l}`);
   }
-  ok(Object.keys(RUNES).length === 56, 'runes for 56 skills'); for (const l of [INSULTS, JOKES]) l.forEach((x, i) => both(x, 'one-liner ' + i));
+  ok(Object.keys(RUNES).length === 56, 'runes for 56 skills');
+  { const { LAMPS, ROOTS, BOX, shy, treeArt } = await import('../src/bough.js'), { PASSIVES } = await import('../src/tree.js'); ok(LAMPS.length === 8 && ROOTS.length === 3 && [...LAMPS, ...ROOTS].every(([x, y]) => x >= BOX[0] * 0.12 && x <= BOX[0] * 0.88 && y > 30 && y < BOX[1] - 60), 'a place in the tree for every skill and trait');
+    for (const c of Object.keys(SKILLS)) for (const s of [...SKILLS[c], ...PASSIVES[c]]) for (const l of ['de', 'en']) { const n = shy(s.name[l]); ok(n.replace(/\u00AD/g, '') === s.name[l] && n.split(/[ \u00AD-]/).every((w) => w.length <= 11), 'the name fits under its lantern: ' + s.name[l]); }
+    const art = treeArt(Array(8).fill(true), Array(8).fill(true), [1, 1, 1]); ok(!/NaN|undefined/.test(art) && art.match(/class="on"/g).length === 11, 'the tree lights up'); } for (const l of [INSULTS, JOKES]) l.forEach((x, i) => both(x, 'one-liner ' + i));
 }
 ok(hordeSize(1, 1) === 1 && hordeSize(2, 1) === 2 && hordeSize(3, 1) === 3, 'the horde starts with one and grows with the first levels');
 for (let l = 1; l < 80; l++) for (let r = 1; r <= 10; r++) { const n = hordeSize(l, r); ok(n >= 1 && n <= HORDE_MAX && hordeSize(l + 1, r) >= n && hordeSize(l, r + 1) >= n, `horde at ${l}/${r}`); ok(n === HORDE_MAX || (n + 1) * headShare(n + 1) > n * headShare(n), 'one more is always better'); }

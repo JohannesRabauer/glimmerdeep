@@ -196,6 +196,7 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `src/sprites.js`, `src/beasts.js` | heroes, villagers and props; enemies and guardians |
 | `src/scenery.js`, `src/scenes.js` | walls, floors, plants and houses; painted scenes |
 | `src/story.js`, `src/tales.js` | lore, dialogs and chronicle; cutscenes and village tales |
+| `src/bough.js` | the skill tree as a picture |
 | `src/films.js`, `src/shots.js` | the films: order, texts and sounds; the moving pictures |
 | `src/i18n.js` | interface texts in both languages |
 | `src/ui.js` | HUD, menus, dialogs, title screen |

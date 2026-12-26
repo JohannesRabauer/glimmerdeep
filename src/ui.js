@@ -5,6 +5,7 @@ import { tr, L, getLang } from './i18n.js';
 import { drawPortrait, itemIcon } from './sprites.js';
 import { PASSIVES, PASSIVE_MAX, SKILLS, skillOf, runeOn } from './tree.js';
 import { RUNES, SLOT_LEVEL, runeLevel } from './skills.js';
+import { BOX, LAMPS, ROOTS, shy, treeArt } from './bough.js';
 import { sfx, unlockAudio } from './audio.js';
 import { FOLLOWERS, MAX_COMPANY } from './quests.js';
 import { mini } from './mini.js';
@@ -25,7 +26,7 @@ let panel = null, dlg = null, st = null, sleeping = null, sel = null, bookTab = 
 let who = false, joinCls = null, joinDev = null, joinOwn = false, joinHero = null; // whose bag is open, and what the second player has chosen
 /** Two players: which of them opened what is on the screen (true = the second). Only their device runs it; null = everybody may, as with story scenes. */
 let opener = null, hand = null;
-let skSlot = 0, skSel = null, skFresh = 99; // skill book: the slot and the skill in hand, and the level it was last looked at
+let skSlot = 0, skSel = null, skFresh = 99, skPas = null, skLook = null; // skill tree: the slot and the skill in hand, the level it was last looked at, a trait instead of a skill, a rune that is only being read about
 /** Playing online: what has been typed in on the way to somebody's room, why it did not work, and scenes that wait for the one before them. */
 let nCode = '', nHero = null, nWhy = '', nBusy = false, queue = [], stale = false, held = false;
 let shownT = 0, cues = [], reeling = false, lastA = 0; // the film that is running
@@ -69,7 +70,7 @@ export const ui = {
   /** A guest stands in the host's world, or on a new floor of it. */
   arrive(first) { if (first) { queue = []; $('title').hidden = true; $('hud').hidden = false; cache.clear(); ui.netChanged(); } if (first || !['bag', 'skills', 'book', 'menu', 'room'].includes(panel)) { panel = null; $('modal').hidden = true; } ui.dirty = true; },
   page(idx) { sel = idx; ui.open('page'); },
-  open(name, second, dev) { if (name === 'skills') A.learn('points'); opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; if (name === 'skills') A.as(who, () => { const h = A.getP(); skSlot = 0; skSel = h.load[0]; skFresh = h.skSeen; h.skSeen = Math.max(h.skSeen, h.level); A.seen(); ui.dirty = true; }); bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
+  open(name, second, dev) { if (name === 'skills') A.learn('points'); opener = who = second ?? A.isMate(); if (name === 'join') { joinHero = null; joinDev = dev ?? null; joinCls = A.getP().mateCls || null; } panel = name; shopGot = null; claimed = null; if (name === 'bag') sel = null; if (name === 'skills') A.as(who, () => { const h = A.getP(); skSlot = 0; skPas = skLook = null; skSel = h.load[0]; skFresh = h.skSeen; h.skSeen = Math.max(h.skSeen, h.level); A.seen(); ui.dirty = true; }); bulk = null; bulkAsk = false; $('modal').hidden = false; render(); sfx('ui'); },
   close() { panel = null; $('modal').hidden = true; ui.dirty = true; },
   escape() { if (ui.blocking() && !ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) return mini.cancel(); if (st && st.pages[st.i].film) return endStory(); if (dlg || st || sleeping) return; if (panel) ui.close(); else ui.open('menu', A.kbSecond()); },
   advance() { if (!ui.allows(A.kbSecond())) return ui.busy(); if (mini.active()) mini.tap(); else if (dlg) nextLine(); else if (st) nextStory(); else if (sleeping) wake(); },
@@ -409,24 +410,29 @@ const PANELS = {
   },
   skills(P) {
     const c = CLASSES[P.cls], all = SKILLS[P.cls], open = (s) => P.level >= s.unlock, slotAt = (id) => P.load.indexOf(id);
-    if (!P.ranks[skSlot]) skSlot = 0; if (!all.some((s) => s.id === skSel)) skSel = P.load[skSlot];
-    const bar = (r, m) => `<span class="rk"><i style="width:${(r / m) * 100}%"></i><em>${r} / ${m}</em></span>`, keys = document.body.classList.contains('pad') && P.aim === 'pad' ? BTN_NAME : [1, 2, 3, 4], fresh = (lv) => lv > skFresh && lv <= P.level;
+    if (!P.ranks[skSlot]) skSlot = 0; if (!all.some((s) => s.id === skSel)) { skSel = P.load[skSlot]; skLook = null; }
+    const pad = document.body.classList.contains('pad') && P.aim === 'pad', keys = pad ? BTN_NAME : [1, 2, 3, 4], fresh = (lv) => lv > skFresh && lv <= P.level, at100 = ([x, y]) => `left:${x / BOX[0] * 100}%;top:${y / BOX[1] * 100}%`;
+    const plus = (a) => `<button class="btn go plus" data-act="${a}" aria-label="${tr('rank_up')}">+</button>`, pips = (r, m) => `<span class="pips">${Array.from({ length: m }, (_, i) => `<i${i < r ? ' class="on"' : ''}></i>`).join('')}</span>`;
     const slots = P.load.map((id, i) => {
       const s = id && P.ranks[i] ? A.effOf(id) : null, r = P.ranks[i], n = s && runeOn(P, id);
-      if (!s) return `<div class="sslot dim"><div class="skic">🔒</div><small>${tr('locked', { n: SLOT_LEVEL[i] })}</small></div>`;
-      return `<div class="sslot${skSlot === i ? ' on' : ''}"><button class="sbig" data-act="slot:${i}" title="${L(s.name)}"><span class="skic">${s.icon}<small>${keys[i]}</small></span><b>${L(s.name)}</b><em>${n ? '◆ ' + L(RUNES[id][n - 1].name) : '&nbsp;'}</em></button>${bar(r, MAX_RANK)}${P.points > 0 && r < MAX_RANK ? `<button class="btn go plus" data-act="rank:${i}" aria-label="+">+</button>` : ''}</div>`;
+      if (!s) return `<div class="sslot dim"><span class="ring"><span>🔒</span></span><small>${tr('locked', { n: SLOT_LEVEL[i] })}</small></div>`;
+      return `<div class="sslot${skSlot === i ? ' on' : ''}"><button class="sbig" data-act="slot:${i}"><span class="ring" style="--p:${r / MAX_RANK * 100}%"><span>${s.icon}</span><kbd>${keys[i]}</kbd>${n ? `<i class="gem g${n}"></i>` : ''}</span><b>${shy(L(s.name))}</b><small>${tr('rank', { n: r, m: MAX_RANK })}</small></button>${P.points > 0 && r < MAX_RANK ? plus('rank:' + i) : ''}</div>`;
     }).join('');
-    const pool = all.map((s) => { const at = slotAt(s.id), news = fresh(s.unlock) || RUNES[s.id].some((r, n) => fresh(runeLevel(s, n + 1))); return `<button class="skb${s.id === skSel ? ' on' : ''}${open(s) ? '' : ' dim'}${at >= 0 ? ' in' : ''}" data-act="skill:${s.id}"><span>${open(s) ? s.icon : '🔒'}</span><b>${L(s.name)}</b>${at >= 0 ? `<small>${keys[at]}</small>` : ''}${news ? '<i class="dot"></i>' : ''}</button>`; }).join('');
-    const s0 = all.find((s) => s.id === skSel), s = A.effOf(skSel), at = slotAt(skSel), n = runeOn(P, skSel);
-    const rune = (r, k) => { const lv = k ? runeLevel(s0, k) : 0, ok = P.level >= Math.max(lv, s0.unlock); return `<button class="rune${n === k && open(s0) ? ' on' : ''}${ok ? '' : ' dim'}" data-act="rune:${skSel}:${k}"><b>${k ? '◆' : '◇'} ${k ? L(r.name) : tr('rune_none')}${ok ? '' : ` <small>🔒 ${tr('locked', { n: lv || s0.unlock })}</small>`}${k && fresh(lv) ? ' <i class="dot"></i>' : ''}</b><span>${k ? L(r.desc) : L(s0.desc)}</span></button>`; };
-    const put = !open(s0) ? `<p class="hint">🔒 ${tr('locked', { n: s0.unlock })}</p>` : at === skSlot ? `<p class="onkey">✓ ${tr('on_key', { n: keys[at] })}</p>` : `<button class="btn go wide" data-act="put:${skSel}">${tr(at >= 0 ? 'swap_key' : 'put_key', { n: keys[skSlot], s: L(all.find((q) => q.id === P.load[skSlot]).name) })}</button>`;
-    const side = `<div class="skhead"><div class="skic">${s0.icon}</div><div><b>${L(s0.name)}</b><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small></div></div>${put}${skSel === 'buddy' && at >= 0 ? `<p class="horde">💀 ${tr('horde_now', { n: A.hordeMax() })}</p>` : ''}<h3 class="treeh">${tr('runes')}</h3><div class="runes">${rune(null, 0)}${RUNES[skSel].map((r, k) => rune(r, k + 1)).join('')}</div>`;
-    const pas = PASSIVES[P.cls].map((q, j) => {
-      const r = P.pas[j], can = P.points > 0 && r < PASSIVE_MAX;
-      return `<div class="skrow pas"><div class="skic">${q.icon}</div><div class="sktx"><b>${L(q.name)}</b> ${bar(r, PASSIVE_MAX)}<p>${L(q.desc)}</p></div>${can ? `<button class="btn go plus" data-act="pas:${j}" aria-label="+">+</button>` : ''}</div>`;
-    }).join('');
+    const lamps = all.map((s, i) => { const at = slotAt(s.id), n = runeOn(P, s.id), news = fresh(s.unlock) || RUNES[s.id].some((r, k) => fresh(runeLevel(s, k + 1))); return `<button class="lamp${skPas == null && s.id === skSel ? ' on' : ''}${open(s) ? ' lit' : ''}${at >= 0 ? ' in' : ''}" style="${at100(LAMPS[i])}" data-act="skill:${s.id}"><span class="glass">${s.icon}${at >= 0 ? `<kbd>${keys[at]}</kbd>` : ''}${n ? `<i class="gem g${n}"></i>` : ''}${news ? '<i class="dot"></i>' : ''}</span><b>${shy(L(s.name))}</b>${open(s) ? '' : `<small>${tr('level', { n: s.unlock })}</small>`}</button>`; }).join('');
+    const roots = PASSIVES[P.cls].map((q, j) => `<div class="root${skPas === j ? ' on' : ''}${P.pas[j] ? ' lit' : ''}" style="${at100(ROOTS[j])}"><button data-act="trait:${j}"><span class="stone">${q.icon}</span><b>${shy(L(q.name))}</b>${pips(P.pas[j], PASSIVE_MAX)}</button>${P.points > 0 && P.pas[j] < PASSIVE_MAX ? plus('pas:' + j) : ''}</div>`).join('');
+    let side;
+    if (skPas != null) {
+      const q = PASSIVES[P.cls][skPas], r = P.pas[skPas];
+      side = `<div class="skhead"><span class="stone big">${q.icon}</span><div><b>${L(q.name)}</b><small>${tr('trait')} · ${tr('rank', { n: r, m: PASSIVE_MAX })}</small>${pips(r, PASSIVE_MAX)}</div></div><p class="skdesc">${L(q.desc)}</p>${r < PASSIVE_MAX ? `<button class="btn go wide" data-act="pas:${skPas}:up"${P.points > 0 ? '' : ' disabled'}>${tr(P.points > 0 ? 'rank_up' : 'no_points')}</button>` : `<p class="onkey">✓ ${tr('rank_max')}</p>`}`;
+    } else {
+      const s0 = all.find((s) => s.id === skSel), s = A.effOf(skSel), at = slotAt(skSel), n = runeOn(P, skSel), look = skLook ?? n;
+      const lv = (k) => (k ? runeLevel(s0, k) : s0.unlock), ok = (k) => P.level >= Math.max(lv(k), s0.unlock), name = (k) => (k ? L(RUNES[skSel][k - 1].name) : tr('rune_none')), desc = (k) => (k ? L(RUNES[skSel][k - 1].desc) : L(s0.desc));
+      const rune = (k) => `<button class="rune${n === k && open(s0) ? ' on' : ''}${look === k ? ' look' : ''}${ok(k) ? '' : ' dim'}" data-act="rune:${skSel}:${k}"><i class="gem g${k}"></i><span><b>${shy(name(k))}${k && fresh(lv(k)) ? ' <i class="dot"></i>' : ''}</b>${ok(k) ? '' : `<small>${tr('locked', { n: lv(k) })}</small>`}<em>${desc(k)}</em></span></button>`;
+      const put = !open(s0) ? `<p class="hint">🔒 ${tr('locked', { n: s0.unlock })}</p>` : at === skSlot ? `<p class="onkey">✓ ${tr('on_key', { n: keys[at] })}</p>` : `<button class="btn go wide" data-act="put:${skSel}">${tr(at >= 0 ? 'swap_key' : 'put_key', { n: keys[skSlot], s: L(all.find((q) => q.id === P.load[skSlot]).name) })}</button>`;
+      side = `<div class="skhead"><span class="glass big${open(s0) ? ' lit' : ''}">${s0.icon}</span><div><b>${L(s0.name)}</b><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small></div></div>${put}${skSel === 'buddy' && at >= 0 ? `<p class="horde">💀 ${tr('horde_now', { n: A.hordeMax() })}</p>` : ''}<h3 class="treeh">${tr('runes')}</h3><div class="runes">${[0, 1, 2, 3, 4].map(rune).join('')}</div><p class="rdesc"><b>${name(look)}</b> ${desc(look)}</p>`;
+    }
     const spent = P.ranks.some((r) => r > 1) || P.pas.some((r) => r > 0);
-    return [tr('skills'), `${whose('skills')}<p class="points">${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })} · <b>${tr('points', { n: P.points })}</b></p><div class="sslots">${slots}</div><div class="skcols"><div><h3 class="treeh">${tr('all_skills')}</h3><div class="pool">${pool}</div><div class="widepas"><h3 class="treeh">${tr('passives')}</h3>${pas}</div></div><div id="skSide">${side}</div></div><div class="slimpas"><h3 class="treeh">${tr('passives')}</h3>${pas}</div><p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
+    return [tr('skills'), `${whose('skills')}<div class="sktree" style="--cls:${c.color || '#e8b04a'}"><p class="points"><span>${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })}</span><b${P.points > 0 ? ' class="some"' : ''}>${tr('points', { n: P.points })}</b></p><div class="skcols"><div><div class="sslots">${slots}</div><div class="bough">${treeArt(all.map(open), all.map((s) => slotAt(s.id) >= 0), P.pas)}${lamps}${roots}</div></div><div id="skSide" data-id="${skPas ?? skSel}">${side}</div></div></div><p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
   },
   book(P) {
     const tabs = ['quests', 'pages', 'films', 'world', 'controls'].map((t) => `<button class="tab${bookTab === t ? ' on' : ''}" data-act="tab:${t}">${tr(t)}</button>`).join('');
@@ -479,8 +485,11 @@ function render() {
   if (!A.getMate()) who = false;
   const [title, body] = A.as(who, () => PANELS[panel](A.getP()));
   $('modal').dataset.by = !A.getMate() || opener == null ? '' : opener ? '2' : '1'; $('modal').dataset.panel = panel;
-  $('modalTitle').textContent = title; $('modalBody').innerHTML = body;
+  const s = $('skSide'), y = s && s.scrollTop, id = s && s.dataset.id; $('modalTitle').textContent = title; $('modalBody').innerHTML = body;
+  if (y && $('skSide') && $('skSide').dataset.id === id) $('skSide').scrollTop = y; // the same skill as before: stay where the reader was
 }
+/** On a phone the explanation is below the tree: bring it into view, but only as far as needed. */
+const showSide = () => { const s = $('skSide'); if (s.offsetLeft < 60) s.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 function act(a) { A.as(who, () => act1(a)); }
 const nameRow = () => `<label class="setrow"><span>${tr('net_name')}</span><input data-in="name" maxlength="14" autocomplete="off" spellcheck="false" value="${esc(A.G.settings.nick || '')}" placeholder="${tr('net_name_p')}"></label>`;
 const invite = () => location.href.split('#')[0] + '#room=' + A.net.code;
@@ -539,10 +548,11 @@ function act1(a) {
     case 'rank': A.rankUp(+arg); break;
     case 'hire': A.hire(arg); break;
     case 'build': { const b = A.build(arg); if (b) ui.toast(b.icon + ' ' + L(b.done)); break; }
-    case 'slot': skSlot = +arg; skSel = P.load[skSlot]; sfx('ui'); break;
-    case 'skill': skSel = arg; { const at = P.load.indexOf(arg); if (at >= 0) skSlot = at; } sfx('ui'); render(); if (innerWidth < 900) $('skSide').scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
+    case 'slot': skSlot = +arg; skSel = P.load[skSlot]; skPas = skLook = null; sfx('ui'); break;
+    case 'skill': skSel = arg; skPas = skLook = null; { const at = P.load.indexOf(arg); if (at >= 0) skSlot = at; } sfx('ui'); render(); showSide(); return;
+    case 'trait': skPas = +arg; sfx('ui'); render(); showSide(); return;
     case 'put': A.setSkill(skSlot, arg); break;
-    case 'rune': A.setRune(arg, +arg2); break;
+    case 'rune': { const s = skillOf(P.cls, arg); skLook = +arg2; if (P.level >= (skLook ? runeLevel(s, skLook) : s.unlock)) A.setRune(arg, skLook); else sfx('ui'); break; }
     case 'pas': A.pasUp(+arg); break;
     case 'respec': A.respec(); break;
     case 'film': { const r = REEL.find((q) => q.id === arg); if (!r) return; ui.close(); ui.story(r.pages, () => { bookTab = 'films'; ui.open('book', A.kbSecond()); }, true); return; }

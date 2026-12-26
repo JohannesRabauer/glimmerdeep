@@ -77,7 +77,7 @@ export const UI = {
   mara6: ['Umtausch innerhalb von vierzehn Tagen. Hat bisher keiner geschafft.', 'You can return it within fourteen days. Nobody’s managed it so far.'],
   runes: ['Runen', 'Runes'], rune_none: ['Ohne Rune', 'No rune'], all_skills: ['Alle Fähigkeiten', 'All skills'], newrune: ['Neue Rune: {r} ({s})', 'New rune: {r} ({s})'],
   on_key: ['Liegt auf Taste {n}', 'On button {n}'], put_key: ['Auf Taste {n} legen, statt {s}', 'Put on button {n} instead of {s}'], swap_key: ['Auf Taste {n} legen, tauscht mit {s}', 'Put on button {n}, swapping with {s}'],
-  passives: ['Wesenszüge', 'Traits'],
+  trait: ['Wesenszug', 'Trait'], rank: ['Rang {n}/{m}', 'Rank {n}/{m}'], rank_up: ['Punkt hineinstecken', 'Put a point in'], rank_max: ['Mehr geht nicht', 'As good as it gets'], no_points: ['Kein Punkt frei', 'No points left'],
   respec: ['Alles zurücksetzen ({n} 🪙)', 'Reset everything ({n} 🪙)'],
   streak5: ['Fünf am Stück', 'Five in a row'], streak10: ['Gemetzel ×10', 'Carnage ×10'], streak20: ['Blutrausch ×20', 'Bloodrush ×20'], streak35: ['Unaufhaltsam ×35', 'Unstoppable ×35'],
   streak50: ['×50 – das war Notwehr. Bestimmt.', '×50 – self-defence, obviously'], streak75: ['×75 – lass welche für die anderen', '×75 – leave some for the others'], streak100: ['×100 – die Laterne ist beeindruckt', '×100 – the lantern is impressed'],
