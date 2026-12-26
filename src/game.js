@@ -24,10 +24,11 @@ import { ui as screen, initUI } from './ui.js';
 import { syncer } from './sync.js';
 import { readPads, BTN } from './pads.js';
 import { cloud, guest } from './cloud.js';
+import { pack, sumOf, unpackBits } from './resume.js';
 
 const KEY = 'funkeltief-save-v1'; // the game's old name: renaming this would lose every saved hero
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff'];
+const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
@@ -112,7 +113,7 @@ export function save() {
   const data = Object.assign(loadRaw(), { v: 2, lang: getLang(), settings: G.settings });
   if (lead && !net.guest) {
     if (mate && mate.guest) guest.put(guestRecord()); else if (mate) { const m = {}; for (const k of MATE_KEYS) m[k] = mate[k]; (lead.mates || (lead.mates = {}))[mate.cls] = m; lead.mateCls = mate.cls; }
-    lead.last = Date.now(); const h = (data.heroes[slot] = {}); for (const k of HERO_KEYS) h[k] = lead[k]; data.slot = slot;
+    lead.last = Date.now(); if (G.mode === 'play') lead.at = pack(G, lead); const h = (data.heroes[slot] = {}); for (const k of HERO_KEYS) h[k] = lead[k]; data.slot = slot;
   }
   store(data); cloud.touch();
 }
@@ -197,8 +198,27 @@ export function continueGame(i = 0) {
   slot = i;
   mate = null; crew = []; kept.clear(); G.floor = 0; lead = P = runtime(Object.assign(newHero('knight'), migrate(loadRaw().heroes[i])));
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
-  G.mode = 'play';
-  enterTown();
+  G.map = null; G.mode = 'play';
+  if (!resume(P.at)) enterTown();
+}
+/** Back to the floor the game was closed on, as it was. False if it cannot be built again; then the village it is. */
+function resume(at) {
+  const f = at && at.f; if (!Number.isInteger(f) || f < 1 || f > P.maxFloor || !Number.isInteger(at.seed)) return false;
+  const map = generate(f, at.seed), a = actOfFloor(f); map.seed = at.seed;
+  if (sumOf(map) !== at.sum || at.foes.some((q) => !ENEMIES[q.t]) || !!map.boss !== !!at.boss) return false;
+  G.floor = f; G.lights = P.acts; loadMap(map, map.wild ? WILDS[a].pal : ACTS[a].pal); unpackBits(at.seen, G.explored);
+  for (const q of at.foes) {
+    const e = mkEnemy0(q.t, q.x, q.y, q.el, q.ch); if (ELITE_MODS[q.mod]) { e.mod = q.mod; if (e.mod === 'swift') e.speed *= 1.35; }
+    if (q.hp) e.hp = Math.max(1, Math.round(e.maxHp * q.hp)); if (q.wag) e.wag = 1; if (q.no) e.noLoot = true; if (q.k != null) e.kLast = q.k; G.enemies.push(e);
+  }
+  G.props = at.props.map((p) => ({ ...p })); for (const { x, y, ...p } of at.loot) G.pickups.push({ ...p, x, y, tx: x, ty: y, z: 0, t: 0 });
+  if (map.boss) { G.boss = mkBoss(map.boss.type, map.boss.x, map.boss.y); if (at.boss === 1) G.enemies.push(G.boss); else { G.boss.dead = true; G.boss.hp = 0; G.boss.x = at.boss.x; G.boss.y = at.boss.y; leaveLight(); } }
+  if (at.dark) { G.event = { kind: 'dark', n: at.dark.n, lit: at.dark.lit }; G.torch.fill(0); }
+  // where the hero stood, unless that was in the middle of a guardian's hall or the hero had just fallen
+  if (at.hp > 0 && canStand(at.x, at.y, P.r) && !(at.boss === 1 && Math.hypot(at.x - G.boss.x, at.y - G.boss.y) < 14)) { P.x = at.x; P.y = at.y; }
+  if (at.hp > 0) P.hp = Math.max(1, Math.round(P.maxHp * clamp(at.hp, 0.5, 1))); P.cocoa = clamp(at.cocoa | 0, 0, 6);
+  [G.cam.x, G.cam.y] = S.iso(P.x, P.y); addBuff('up', 3, { invuln: 1 }); // a moment to find one's bearings
+  spawnCompany(); reveal(); arrive(f); return true;
 }
 export function toTitle() { if (net.guest) return net.close(); save(); net.close(); cloud.push().catch(() => {}); guest.end(); G.mode = 'title'; P = lead = mate = null; crew = []; mateDev = null; document.body.classList.remove('duo'); ui.showTitle(); }
 
@@ -277,10 +297,12 @@ export function give(item) {
   P.inv.splice(i, 1); o.inv.push(item); sfx('item'); save();
 }
 
+/** A flame that was won stays where the guardian fell until somebody takes it. */
+function leaveLight() { if (G.boss && G.boss.dead && storyBoss() && !G.props.some((p) => p.kind === 'light')) { const a = actOfFloor(G.floor); G.props.push({ kind: 'light', x: G.boss.x, y: G.boss.y, color: ACTS[a].light, act: a }); } }
 /** Remembers the floor that is being left. Creatures go back to their places, a guardian recovers. */
 function keepFloor() {
   const f = G.floor; if (!f || !G.map || G.map.town || G.map.yard) return;
-  if (G.boss && G.boss.dead && storyBoss() && !G.props.some((p) => p.kind === 'light')) { const a = actOfFloor(f); G.props.push({ kind: 'light', x: G.boss.x, y: G.boss.y, color: ACTS[a].light, act: a }); }
+  leaveLight();
   const alive = G.enemies.filter((e) => !e.dead && e.hp > 0);
   for (const e of alive) { settle(e, true); if (e.boss) { e.hp = e.maxHp; e.x = G.map.boss.x; e.y = G.map.boss.y; } }
   kept.set(f, { map: G.map, pal: G.pal, enemies: alive, pickups: G.pickups.filter((p) => !p.got), props: G.props, boss: G.boss, explored: G.explored, event: G.event && G.event.kind === 'chase' ? null : G.event });
@@ -1187,7 +1209,7 @@ const net = syncer({ G, dist, as, heroes, tr, plain, deeds, toast: (m) => tell(m
     let map, pal; const f = clamp(m.f | 0, 0, 9999);
     if (m.kind === 'town') { map = townMap(m.which ? 1 : 0, clamp(m.acts | 0, 0, 5)); map.town = true; pal = m.which ? TOWN2_PAL : TOWN_PAL; G.floor = 0; }
     else if (m.kind === 'yard') { map = yardMap(); pal = WILDS[0].pal; G.floor = Math.max(1, f); G.yard = { sum: [], dps: 0, t: 0 }; } else { G.floor = Math.max(1, f); const a = actOfFloor(G.floor); map = generate(G.floor, m.seed | 0); pal = map.wild ? WILDS[a].pal : ACTS[a].pal; }
-    G.minions = []; loadMap(map, pal); const b = atob(m.seen); for (let i = 0; i < G.explored.length; i++) G.explored[i] = (b.charCodeAt(i >> 3) >> (i & 7)) & 1;
+    G.minions = []; loadMap(map, pal); unpackBits(m.seen, G.explored);
   },
   settled(first) { P = me; [G.cam.x, G.cam.y] = S.iso(me.x, me.y); reveal(); screen.arrive(first); },
   event(ev) { const v = G.event; if (!ev || (ev.kind !== 'dark' && ev.kind !== 'chase')) G.event = null; else if (v && v.kind === ev.kind) Object.assign(v, ev); else { G.event = { at: -17, tick: 0, speed: 1.25, ...ev }; if (ev.kind === 'dark') G.torch.fill(0); else G.event.D = Int16Array.from(fieldTo(G.map.start.x, G.map.start.y)); } },

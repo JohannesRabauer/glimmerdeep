@@ -581,6 +581,8 @@ const when = (t) => new Date(t).toLocaleString(getLang(), { dateStyle: 'medium',
 const cloudLine = () => (cloud.busy ? tr('cl_busy') : cloud.problem ? tr('cl_' + cloud.problem) : cloud.saved ? tr('cl_last', { t: when(cloud.saved) }) : '');
 const played = (s) => { const m = Math.round((s || 0) / 60), h = Math.floor(m / 60); return tr('slot_time', { t: h ? tr('t_h').replace('{h}', h).replace('{m}', m % 60) : tr('t_m', { m }) }); };
 const FLAMES = ACTS.map((a) => a.light);
+/** Where a saved hero goes on. */
+const whereAt = (h) => (h.at ? tr('floor', { n: h.at.f }) : tr(h.town ? 'town1' : 'town'));
 const heroLine = (h) => `${L(CLASSES[h.cls].name)} · ${tr('level', { n: h.level })}`;
 const flames = (n) => `<span class="flames">${FLAMES.map((c, i) => `<i style="--f:${c}" class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 function renderTitle() {
@@ -592,7 +594,7 @@ function renderTitle() {
   if (titleView === 'main') {
     const h = heroes[last];
     t.innerHTML = `${bg}${langs}<div class="logo"><h1>${tr('title')}</h1><p>${tr('tagline')}</p></div>
-      <nav class="tmenu">${h ? `<button class="btn go big" data-t="continue">${tr('continue')}<small>${heroLine(h)}${h.time ? " · " + played(h.time) : ""}</small></button>` : ''}<button class="btn big${h ? '' : ' go'}" data-t="new">${tr('newgame')}</button>
+      <nav class="tmenu">${h ? `<button class="btn go big" data-t="continue">${tr('continue')}<small>${heroLine(h)} · ${whereAt(h)}</small></button>` : ''}<button class="btn big${h ? '' : ' go'}" data-t="new">${tr('newgame')}</button>
       <div class="row">${h ? `<button class="btn" data-t="saves">${tr('slots')}</button>` : ''}<button class="btn" data-t="settings">${tr('menu')}</button></div><button class="btn" data-t="online">🌍 ${tr('net')}</button>${cloud.ready ? `<button class="btn" data-t="cloud">☁️ ${tr(cloud.on ? 'cl_name' : 'cl_offer')}${cloud.on ? `<small>${cloudLine()}</small>` : ''}</button>` : ''}</nav>
       <p class="credits">${tr('credits')}${cloud.ready ? ` <a href="privacy.html" target="_blank" rel="noopener">${tr('privacy')}</a>` : ''}</p>`;
   } else if (titleView === 'online') {
