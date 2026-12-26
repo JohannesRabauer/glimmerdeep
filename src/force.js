@@ -71,7 +71,7 @@ export function drawForce(c, f) {
   const k = f.t / f.dur, [x, y] = S.iso(f.x, f.y);
   switch (f.k) {
     case 'rock': c.save(); c.translate(x, y - f.z); c.rotate(f.rot + f.t * f.vr * (f.z > 0 ? 1 : 0)); c.globalAlpha = Math.min(1, (1 - k) * 4); S.poly(c, [-f.size, f.size * 0.4, -f.size * 0.5, -f.size * 0.8, f.size * 0.6, -f.size * 0.6, f.size, f.size * 0.3, 0, f.size * 0.8], f.color, S.INK, 1); c.restore(); return true;
-    case 'dust': { const r = f.size * (0.5 + 1.2 * Math.sqrt(k)); c.globalAlpha = (f.a || 0.34) * (1 - k); S.ell(c, x, y - 5 - f.z - k * 9, r, r * 0.62, f.color, null); c.globalAlpha = 1; return true; }
+    case 'dust': { const r = f.size * (0.5 + 1.2 * Math.sqrt(k)); c.globalAlpha = (f.a || 0.34) * (1 - k); const im = cloudlet(f.color), sp = f.x * 7 + f.y * 13; c.save(); c.globalAlpha = Math.min(1, (f.a || 0.34) * 1.9) * (1 - k) * Math.min(1, k * 8 + 0.3); c.translate(x, y - 5 - (f.z || 0) - k * 9); c.scale(1, 0.74); c.rotate(sp + k * (sp % 2 > 1 ? 0.9 : -0.9)); c.drawImage(im, -r * 1.45, -r * 1.45, r * 2.9, r * 2.9); c.restore(); return true; }
     case 'wind': { // curved streaks of air, circling outwards or being drawn in
       const q = f.in ? 1 - k : k; c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; c.strokeStyle = f.color;
       for (let i = 0; i < f.n; i++) { const a0 = hash(i, f.s) * TAU + k * 1.7 * f.spin, r = f.r * (0.25 + 0.75 * q) * (0.6 + hash(i, f.s + 1) * 0.4), h = 5 + hash(i, f.s + 2) * 24, len = 0.5 + hash(i, f.s + 3) * 0.7; c.globalAlpha = 0.42 * Math.sin(Math.PI * Math.min(1, k * 1.02)); c.lineWidth = 1.2 + hash(i, f.s + 4) * 1.8; c.beginPath(); c.ellipse(x, y - h, r * 45, r * 22.5, 0, a0, a0 + len); c.stroke(); }
@@ -91,4 +91,12 @@ export function drawForce(c, f) {
       S.glow(c, x, y - 4, 34, f.color, 0.8); c.restore(); return true; }
     default: return false;
   }
+}
+/** A puff of dust or smoke: soft lumps, lighter where the light comes from. One picture per colour. */
+const cloudlets = new Map();
+function cloudlet(col) {
+  let v = cloudlets.get(col); if (v) return v; v = document.createElement('canvas'); v.width = v.height = 64; const c = v.getContext('2d');
+  const lump = (x, y, r, fill, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, S.rgba(fill, a)); g.addColorStop(0.5, S.rgba(fill, a * 0.55)); g.addColorStop(1, S.rgba(fill, 0)); c.fillStyle = g; c.fillRect(0, 0, 64, 64); };
+  for (const [x, y, r] of [[32, 34, 24], [20, 30, 16], [43, 28, 17], [38, 44, 16], [22, 43, 14]]) lump(x, y, r, col, 0.5);
+  c.globalCompositeOperation = 'source-atop'; lump(24, 20, 22, '#ffffff', 0.35); lump(44, 50, 24, '#000000', 0.3); cloudlets.set(col, v); return v;
 }

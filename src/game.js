@@ -2272,7 +2272,7 @@ function draw(dt) {
       c.globalAlpha = 0.8 * (1 - k); c.beginPath();
       for (let i = 0; i <= 8; i++) { const a = f.a - f.arc / 2 + (f.arc * i) / 8, [ax, ay] = S.iso(f.x + Math.cos(a) * f.range * (0.6 + 0.4 * k), f.y + Math.sin(a) * f.range * (0.6 + 0.4 * k)); c.lineTo(ax, ay - 14); }
       c.globalCompositeOperation = 'lighter'; c.strokeStyle = f.color || '#ffffff'; c.lineWidth = 11 * (1 - k * 0.5); c.lineCap = 'round'; c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.stroke(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-    } else if (f.k === 'fall') { const [fx, fy] = S.iso(f.x, f.y), z = (1 - k) * 160; S.poly(c, [fx + z * 0.3, fy - z - 22, fx, fy - z], null, 'rgba(255,140,50,0.7)', 5, false); S.ell(c, fx, fy - z, 5, 5, f.color, '#ffe9a8', 1.5); }
+    } else if (f.k === 'fall') { const [fx, fy] = S.iso(f.x, f.y), q = 1 - k * k; fallingStar(c, fx + q * 74, fy - q * 250, 0.75 + 0.45 * k, f.color, k); }
   }
   if (look) { gatherLights(); look.render(lights, heroes()); c = ctx; c.globalAlpha = 1; danger(c); c.setTransform(look.view()); } else lighting(c);
   c.textAlign = 'center';
@@ -2316,6 +2316,7 @@ function gatherLights() {
     }
   }
   if (G.event) fate.glow(L_, ...camAt().map(Math.floor));
+  for (const f of G.fx) if (f.k === 'fall') { const [x, y] = S.iso(f.x, f.y), k = f.t / f.dur; if (near(x, y)) L_(x, y, 50 + 110 * k, f.color, 0.15 + 0.5 * k * k, 0.2 + 1.1 * k * k); }
   for (const p of G.props) {
     if (!seen(p.x, p.y)) continue;
     const [x, y] = S.iso(p.x, p.y); if (!near(x, y)) continue;
@@ -2385,10 +2386,10 @@ function lighting(c) {
   c.drawImage(lcv, 0, 0, W, H);
   c.globalCompositeOperation = 'lighter';
   for (const q of lights) {
-    if (!q.add) continue;
+    if (!q.add) continue; let m = 0; for (const o of lights) if (o.add && o !== q && Math.abs(o.x - q.x) + Math.abs(o.y - q.y) < 90) m++; // many on one spot share the brightness instead of burning it white
     const x = X(q.x), y = Y(q.y), r = q.r * G.zoom * 0.8;
     const g = c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, S.rgba(q.col, Math.min(0.5, 0.2 * q.a * q.add) * (sky ? 0.3 : 1))); g.addColorStop(1, S.rgba(q.col, 0));
+    g.addColorStop(0, S.rgba(q.col, (Math.min(0.5, 0.2 * q.a * q.add) * (sky ? 0.3 : 1)) / (1 + m * 0.45))); g.addColorStop(1, S.rgba(q.col, 0));
     c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
   }
   c.globalCompositeOperation = 'source-over';
@@ -2511,6 +2512,15 @@ function drawEnemy(c, e) {
   if (!e.boss && !d.prop && e.hp < e.maxHp) hpBar(c, top, e.hp / e.maxHp, e.champ ? 56 : e.elite ? 40 : 28, e.elite ? '#ffd84d' : '#ff6b7a');
   if (e.elite && e.awake) { c.font = (e.champ ? '700 12px' : '700 10px') + ' "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = INK; const nm = e.nem ? Lone(GR.nameOf(e.nem)) : Lone(d.name), big = e.nem || e.champ; if (e.nem) { c.font = '700 13px "Trebuchet MS","Segoe UI",sans-serif'; medals(c, top - 21, e.nem.n); } c.strokeText(nm, 0, top - 6); c.fillStyle = mod ? mod.col : '#ffb84d'; c.fillText(nm, 0, top - 6); const z = big ? 17 : 14; let sx = -c.measureText(nm).width / 2 - 3; for (const id of [mod && mod.sign, big && 'bone']) if (id) { sx -= z; seal(c, id, sx, top - 5 - z * 0.8, z); } }
   if (e.curseT > 0) seal(c, 'bone', 12 * sc - 7, top - 3, 14);
+}
+/** A falling star: a white-hot stone in front, a tail of flame behind it that tapers off along the way it came. */
+function fallingStar(c, x, y, s, col, k) {
+  const ux = 0.284, uy = -0.959, len = 78 * s * Math.min(1, 0.35 + k * 1.6); c.save(); c.globalCompositeOperation = 'lighter';
+  for (const [w, l, cc, a] of [[9, 1, col, 0.5], [5.5, 0.72, col, 0.75], [2.6, 0.45, '#fff4d0', 0.95]]) {
+    const r = w * s, ex = x + ux * len * l + Math.sin(G.t * 40 + x) * 2, ey = y + uy * len * l, g = c.createLinearGradient(x, y, ex, ey); g.addColorStop(0, S.rgba(cc, a)); g.addColorStop(1, S.rgba(cc, 0)); c.fillStyle = g;
+    c.beginPath(); c.moveTo(x - uy * r, y + ux * r); c.quadraticCurveTo(x - ux * r * 1.7, y - uy * r * 1.7, x + uy * r, y - ux * r); c.lineTo(ex, ey); c.closePath(); c.fill();
+  }
+  S.glow(c, x, y, 26 * s, col, 0.8); c.restore(); S.ell(c, x, y, 4.6 * s, 5 * s, '#fff6dc', null);
 }
 const seals = new Map();
 /** A carved sign, painted into the world. The first time it is only ordered; a moment later it is there. */
