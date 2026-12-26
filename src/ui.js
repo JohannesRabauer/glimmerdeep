@@ -15,6 +15,7 @@ import { REEL, stay } from './films.js';
 import { BTN, BTN_NAME } from './pads.js';
 import { cloud, guest } from './cloud.js';
 import { nameOf, rankOf } from './grudge.js';
+import { SLIPS } from './slips.js';
 import { legendOf } from './relics.js';
 import { readCode, showCode } from './net.js';
 import { sign, hasGlyph, carveAll } from './glyphs.js';
@@ -237,7 +238,7 @@ function hud(G, P, M) {
   set($('bossbar'), 'hidden', !boss);
   if (boss) { set($('bossName'), 'text', L(boss.def.name)); set($('bossFill'), 'width', pct(boss.hp / boss.maxHp)); }
   if (frameN % 12 === 0) {
-    set($('placeName'), 'text', G.map.yard ? tr('yard') : !G.floor ? tr(P.town ? 'town1' : 'town') : (L((deepOf(G.floor) || { name: zoneName(G.floor) }).name)) + ' · ' + tr('floor', { n: G.floor }));
+    set($('placeName'), 'text', G.map.yard ? tr('yard') : !G.floor ? tr(P.town ? 'town1' : 'town') : (L((deepOf(G.floor) || { name: zoneName(G.floor) }).name)) + ' · ' + tr('floor', { n: G.floor }) + (A.lead().slips?.length ? ' · 📜' + A.lead().slips.length : ''));
     set($('quest'), 'text', '⭐ ' + A.questText());
     set($('buffs'), 'html', P.buffs.map((b) => `<span>${buffIcon(b, P)} ${Math.ceil(b.t)}</span>`).join(''));
     set($('bHome'), 'hidden', !G.floor);
@@ -394,6 +395,10 @@ const PANELS = {
     const l = A.boardList(), got = claimed ? `<div class="page"><b>${claimed.icon} ${L(claimed.title)}</b><p>${L(claimed.done)}</p></div>` : '';
     const act = l.active.sort((a, b) => (P.q[b] >= A.qdef(b).n) - (P.q[a] >= A.qdef(a).n));
     return [tr(P.town ? 'board1' : 'board0'), `${got}${act.length ? `<h3 class="treeh">${tr('q_active')}</h3>` + act.map((id) => questRow(P, id, true)).join('') : ''}<h3 class="treeh">${tr('q_open')}</h3>${l.open.map((id) => questRow(P, id, true)).join('')}<p class="hint">${tr('q_hint')}</p><h3 class="treeh">${tr('builds')} · 🪙 ${P.gold}</h3><p class="hint">${tr('builds_d')}</p>${BUILDS.map((b) => { const has = P.built.includes(b.id); return `<div class="shoprow${has ? ' ready' : ''}"><div><b>${b.icon} ${L(b.name)}</b><p>${L(has ? b.done : b.text)}</p><p class="perk">${L(b.perk)}</p></div>${has ? '<b class="tick">✓</b>' : `<button class="btn${P.gold >= b.cost ? ' go' : ''}" data-act="build:${b.id}">${b.cost} 🪙</button>`}</div>`; }).join('')}`];
+  },
+  slips() {
+    const o = A.G.offer || { f: 0, l: [] }, have = A.lead().slips || [];
+    return [tr('slips'), `<p class="quip">${tr('slips_q' + (o.f % 4))}</p><div class="slips">${o.l.map((id) => { const s = SLIPS[id]; return `<button class="slip" data-act="slip:${id}">${sign(s.icon)}<b>${L(s.name)}</b><span class="up">${L(s.plus)}</span><span class="dn">${L(s.minus)}</span></button>`; }).join('')}</div>${have.length ? `<p class="hint">${tr('slips_have')} ${have.map((id) => L(SLIPS[id].name)).join(', ')}</p>` : ''}<p class="hint">${tr('slips_d')}</p><button class="btn wide" data-act="slip:none">${tr('slips_none')}</button>`];
   },
   company(P) {
     const rows = Object.entries(FOLLOWERS).map(([id, f]) => {
@@ -573,6 +578,7 @@ function act1(a) {
     case 'temper': A.buyTemper(arg); break;
     case 'floor': ui.close(); return A.enterFloor(+arg, +arg === P.maxFloor ? '' : 'fresh');
     case 'home': ui.close(); return A.enterTown();
+    case 'slip': return A.signSlip(arg);
   }
   // the panel is drawn once as() is over, so it may show the other hero
   ui.dirty = true; render();

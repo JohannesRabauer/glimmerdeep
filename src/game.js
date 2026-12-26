@@ -19,6 +19,7 @@ import * as S from './sprites.js';
 import { lift, slab, crackLines, drawMark, drawSpike, drawForce } from './force.js';
 import { MADE_OF } from './clangour.js';
 import * as GR from './grudge.js';
+import * as SL from './slips.js';
 import { sfx as sound, audio, unlockAudio, setMusic, setVolume } from './audio.js';
 import * as STORY from './story.js';
 import { tr2 as tr, L2 as L, tr as plain, L as Lone, pick, setLang, getLang } from './i18n.js';
@@ -30,7 +31,7 @@ import { pack, sumOf, unpackBits } from './resume.js';
 
 const KEY = 'funkeltief-save-v1'; // the game's old name: renaming this would lose every saved hero
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at', 'grudge'];
+const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at', 'grudge', 'slips'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
@@ -143,6 +144,7 @@ export function recalc() {
   P.maxRes = c.res + (pvv.res || 0);
   P.dmg = c.dmg * (1 + 0.08 * (P.level - 1)) * (1 + s.dmg / 100) * (1 + (pvv.dmg || 0));
   if (P.guest) matchLead(c, s);
+  const sl = lead?.slips; if (sl?.length) { P.maxHp = Math.round(P.maxHp * SL.times(sl, 'myHp')); P.dmg *= SL.times(sl, 'myDmg'); s.move += SL.plus(sl, 'myMove'); s.crit += SL.plus(sl, 'myCrit'); }
   P.hp = Math.min(P.hp, P.maxHp);
   if (P === lead) for (const h of crew) if (h.guest) as(h, () => { const k = P.hp / P.maxHp; recalc(); if (!P.dead) P.hp = Math.max(1, Math.round(P.maxHp * k)); });
 }
@@ -182,7 +184,7 @@ function migrate(h) {
     h.sv = 4;
   }
   if (h.sv === 4) { newSkills(h); for (const c in h.mates || {}) newSkills({ cls: c }, h.mates[c]); h.sv = 5; }
-  if (h.grudge) h.grudge = GR.cleanGrudge(h.grudge); return h;
+  if (h.grudge) h.grudge = GR.cleanGrudge(h.grudge); if (h.slips) h.slips = h.at && h.at.f > CAMPAIGN_FLOORS ? SL.cleanSlips(h.slips) : []; return h;
 }
 /** Heroes from before the runes: the ranks stay with the slots, and the specialisation they had is now a rune. */
 function newSkills(h, r = h) {
@@ -361,7 +363,7 @@ export function enterTown(first) {
   if (P !== lead) return as(lead, () => enterTown(first));
   keepFloor();
   const yard = G.map && G.map.yard, back = !yard && G.floor && G.floor <= CAMPAIGN_FLOORS ? WAYS[actOfFloor(G.floor)] : null;
-  G.floor = 0; G.lights = P.acts;
+  G.floor = 0; G.lights = P.acts; G.offer = null; if (lead.slips?.length) { lead.slips = []; for (const h of heroes()) as(h, recalc); }
   if (P.acts < 2) P.town = 0;
   const tm = townMap(P.town || 0, P.acts); tm.town = true; tm.which = P.town || 0;
   // whoever comes home walks in through the gate they left by
@@ -407,7 +409,12 @@ export function enterFloor(f, from) {
   const a = actOfFloor(f), act = ACTS[a];
   const seed = (Math.random() * 2 ** 31) | 0, map = generate(f, seed); map.seed = seed;
   loadMap(map, map.wild ? WILDS[a].pal : act.pal);
-  for (const s of map.spawns) G.enemies.push(mkEnemy(s.type, s.x, s.y, s.elite, s.champ));
+  const sl = P.slips || [], few = SL.has(sl, 'few'), more = SL.has(sl, 'more'), fast = SL.times(sl, 'fast');
+  for (const s of map.spawns) {
+    if (few && !s.elite && !s.champ && !ENEMIES[s.type].prop && rnd() < 0.36) continue; G.enemies.push(mkEnemy(s.type, s.x, s.y, s.elite || (few && !ENEMIES[s.type].prop && rnd() < 0.16), s.champ));
+    if (more && !s.elite && !s.champ && !ENEMIES[s.type].prop && rnd() < 0.45) { const at = clearSpot(s.x, s.y, 0.7); G.enemies.push(mkEnemy(s.type, at.x, at.y)); }
+  }
+  if (fast > 1) for (const e of G.enemies) e.speed *= fast;
   G.props = G.props.filter((p) => p.kind !== 'page' || (pageOfFloor(f) >= 0 && !P.pages.includes(pageOfFloor(f))));
   const story = f <= CAMPAIGN_FLOORS;
   G.props = G.props.filter((p) => { if (p.kind === 'cage') { p.v = a * 2 + p.slot; p.who = 'v' + p.v; return story && !P.saved.includes(p.v); } return p.kind !== 'relic' || (story && P.q['relic' + a] === 0); });
@@ -421,7 +428,7 @@ export function enterFloor(f, from) {
     const far = G.enemies.filter((e) => !e.def.prop && !e.champ && Math.hypot(e.x - map.start.x, e.y - map.start.y) > 11), o = far[Math.floor(Math.random() * far.length)];
     if (o) { G.enemies.splice(G.enemies.indexOf(o), 1, GR.promote(mkEnemy(g.t, o.x, o.y, true), g, Object.keys(ELITE_MODS))); g.f = f; }
   }
-  fate.start(eventOf(f), !map.boss && f > 2 && (f === 5 && !P.flags.thief || rnd() < 0.16)); if (f === 5) P.flags.thief = 1;
+  fate.start(SL.has(sl, 'dark') && !map.boss && !map.wild ? 'dark' : eventOf(f), !map.boss && f > 2 && (f === 5 && !P.flags.thief || rnd() < 0.16 || SL.has(sl, 'thief'))); if (f === 5) P.flags.thief = 1;
   arrive(f); const ev = G.event; if (ev) { const k = 'ev_' + (ev.kind === 'chase' && f > CAMPAIGN_FLOORS ? 'walk' : ev.kind); announce(tr(k), tr(k + '_d')); }
 }
 function backTo(f, from) {
@@ -688,7 +695,7 @@ function applyEl(e, el, pow) {
 // ------------------------------------------------------------------ enemies
 /** The more people come along, the more the Dark puts up against them. */
 /** The difficulty of the running game. */
-export const mode = () => MODES[lead?.diff ?? 1] || MODES[1];
+export const mode = () => { const m = MODES[lead?.diff ?? 1] || MODES[1]; return lead?.slips?.length ? SL.fuse(m, lead.slips) : m; };
 /** What the difficulty does to health ('hp') or damage ('dmg') on floor f. The hardest level only bares its teeth after a few floors, when the hero has something to answer with. */
 const modeOf = (m, k, f) => (m[k] > 1 ? 1 + (m[k] - 1) * Math.min(1, 0.25 + f / 10) : m[k]);
 const tough = (k, f) => modeOf(mode(), k, f);
@@ -1251,6 +1258,17 @@ export async function joinWorld(code, i, cls, name) {
 /** What the messages call a hero: the player's name, or else what the hero is. */
 function called(h) { return h.name || L(CLASSES[h.cls].name); }
 /** Leaves the floor. If the others are not close by they get a moment to finish what they are doing. */
+/** On the way to a new floor of the Abyss there is paperwork. Online the host's guests would only see a menu they cannot answer, so there it is left out. */
+function descend(f) {
+  const l = f > CAMPAIGN_FLOORS && solo() && P === lead && !kept.has(f) ? SL.offer(lead.slips || []) : []; if (!l.length) return travel(() => enterFloor(f));
+  G.offer = { f, l }; ui.open('slips');
+}
+/** id: what was signed, or null for going down without. */
+function signSlip(id) {
+  const o = G.offer; if (!o) return; G.offer = null; ui.close(); const was = lead.slips || [];
+  if (o.l.includes(id)) { lead.slips = SL.sign(was, id); for (const h of heroes()) as(h, recalc); sfx('order'); const neu = lead.slips.filter((q) => !was.includes(q)); ui.toast('📜 ' + neu.map((q) => L(SL.SLIPS[q].name)).join(' + ')); }
+  enterFloor(o.f);
+}
 function travel(go) {
   if (!net.on || heroes().every((h) => h === P || h.dead || lost(h) || dist(h, P) < 7)) return go(); if (G.leave) return;
   G.leave = { t: 6, go, map: G.map }; tell('🚪 ' + tr('net_leave', { p: called(P) }));
@@ -1494,7 +1512,7 @@ export function usePotion() {
   if (!P || P.dead || G.paused) return;
   if (P.potions <= 0 || P.potCd > 0 || P.hp >= P.maxHp) { sfx('no'); return; }
   if (net.guest) { P.potCd = 4; return net.ask('potion'); }
-  if (P === lead) learn('pot'); if (!G.map.yard) P.potions--; P.potCd = 4; heal(P.maxHp * 0.5); sfx('potion'); burst(P.x, P.y, '#e0354a', 10, false); text(P.x, P.y, '+' + Math.round(P.maxHp * 0.5), '#7ee58a'); flash(P.x, P.y, 120, '#ff4a5a', 0.3); relic.potion();
+  if (P === lead) learn('pot'); if (!G.map.yard) P.potions--; P.potCd = 4; const cup = SL.has(lead?.slips, 'dry') ? 0.25 : 0.5; heal(P.maxHp * cup); sfx('potion'); burst(P.x, P.y, '#e0354a', 10, false); text(P.x, P.y, '+' + Math.round(P.maxHp * cup), '#7ee58a'); flash(P.x, P.y, 120, '#ff4a5a', 0.3); relic.potion();
 }
 
 // ------------------------------------------------------------------ update
@@ -2004,9 +2022,9 @@ function touch() {
   const tale = p.kind === 'npc' && taleOf(p.id);
   if (tale) { P.flags['t_' + tale.id] = 1; ui.dialog(tale.lines, () => { sfx('item'); burst(p.x, p.y, '#ffd890', 12); gainXp(6 * xpScale(Math.max(1, P.maxFloor))); save(); }); return; }
   if (p.kind === 'camp') return rest(p);
-  if (p.kind === 'well') { if (P.acts < 5) ui.toast('🕳️ ' + tr('well_deep')); else travel(() => enterFloor(Math.max(CAMPAIGN_FLOORS + 1, lead.maxFloor))); }
+  if (p.kind === 'well') { if (P.acts < 5) ui.toast('🕳️ ' + tr('well_deep')); else descend(Math.max(CAMPAIGN_FLOORS + 1, lead.maxFloor)); }
   else if (p.kind === 'way') takeWay(p);
-  else if (p.kind === 'stairs') travel(() => enterFloor(G.floor + 1));
+  else if (p.kind === 'stairs') descend(G.floor + 1);
   else if (p.kind === 'portal' || (p.kind === 'up' && p.home)) travel(() => enterTown());
   else if (p.kind === 'up') travel(() => enterFloor(G.floor - 1, 'below'));
   else if (p.kind === 'cart') { if (P.acts < 2) ui.toast('🛒 ' + tr('cart_closed')); else travel(() => { lead.town = lead.town ? 0 : 1; sfx('stairs'); enterTown(); }); }
@@ -2655,7 +2673,7 @@ export function boot() {
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
   /** For a guest a button only asks the host; `give` is what has to be sent along. */
   const far = (id, fn, give = (...a) => a) => (...a) => (net.guest ? void net.ask(id, ...give(...a)) : fn(...a)), it1 = (it) => [it.id];
-  const api = { net, joinWorld, heroCol, crew: () => { const me = mine(); return [me, ...heroes().filter((h) => h !== me)].map((h) => ({ cls: h.cls, gear: h.equip })); }, diffNow: () => lead?.diff ?? 1, setDiff: (n) => { if (!net.guest) setDiff(n); }, setVol, buyOrder: far('buyOrder', buyOrder), buyTemper: far('buyTemper', buyTemper), seen: () => { if (net.guest) net.ask('seen'); }, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build: far('build', build), mini, hire: far('hire', hire), canHire, boardList, qdef, qTake: far('qTake', qTake), qClaim: (id) => { if (!net.guest) return qClaim(id); net.ask('qClaim', id); return qdef(id); }, dodge: () => as(mine(), dodge), eff, pasUp: far('pasUp', pasUp), respec: far('respec', respec), respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill: far('setSkill', setSkill), setRune: far('setRune', setRune), skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : mine(), fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(mine(), () => cast(i)), usePotion: () => as(mine(), usePotion), interact: () => as(net.on ? mine() : kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip: far('equip', equip, it1), sell: far('sell', sell, it1), sellMany: (ids) => { if (!net.guest) return sellMany(ids); net.ask('sellMany', [...ids]); return P.inv.reduce((a, q) => a + (ids.has(q.id) ? itemPrice(q) : 0), 0); }, rankUp: far('rankUp', rankUp), buyPotion: far('buyPotion', buyPotion), buyBag: far('buyBag', buyBag), enterFloor: far('floor', (f, from) => travel(() => enterFloor(f, from))), enterTown: far('home', () => travel(() => enterTown())), setSetting, changeLang, save, nameOf, input, curForm }; initUI(api);
+  const api = { signSlip, lead: () => lead, net, joinWorld, heroCol, crew: () => { const me = mine(); return [me, ...heroes().filter((h) => h !== me)].map((h) => ({ cls: h.cls, gear: h.equip })); }, diffNow: () => lead?.diff ?? 1, setDiff: (n) => { if (!net.guest) setDiff(n); }, setVol, buyOrder: far('buyOrder', buyOrder), buyTemper: far('buyTemper', buyTemper), seen: () => { if (net.guest) net.ask('seen'); }, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build: far('build', build), mini, hire: far('hire', hire), canHire, boardList, qdef, qTake: far('qTake', qTake), qClaim: (id) => { if (!net.guest) return qClaim(id); net.ask('qClaim', id); return qdef(id); }, dodge: () => as(mine(), dodge), eff, pasUp: far('pasUp', pasUp), respec: far('respec', respec), respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill: far('setSkill', setSkill), setRune: far('setRune', setRune), skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : mine(), fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(mine(), () => cast(i)), usePotion: () => as(mine(), usePotion), interact: () => as(net.on ? mine() : kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip: far('equip', equip, it1), sell: far('sell', sell, it1), sellMany: (ids) => { if (!net.guest) return sellMany(ids); net.ask('sellMany', [...ids]); return P.inv.reduce((a, q) => a + (ids.has(q.id) ? itemPrice(q) : 0), 0); }, rankUp: far('rankUp', rankUp), buyPotion: far('buyPotion', buyPotion), buyBag: far('buyBag', buyBag), enterFloor: far('floor', (f, from) => travel(() => enterFloor(f, from))), enterTown: far('home', () => travel(() => enterTown())), setSetting, changeLang, save, nameOf, input, curForm }; initUI(api);
   const mouseUsed = () => { document.body.classList.remove('pad', 'keys'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
   window.addEventListener('gamepaddisconnected', () => { if (mate && !ui.blocking()) { ui.open('menu'); ui.own(null); ui.toast('🎮 ' + tr('pad_lost')); } });
   window.addEventListener('keydown', (e) => {
