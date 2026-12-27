@@ -4,6 +4,7 @@ import { G } from './game.js';
 import * as S from './sprites.js';
 import { stage } from './sprites.js';
 import * as GLSL from './shaders.js';
+import * as shade from './shade.js';
 import { deepOf } from './data.js';
 import { weatherSound, thunder } from './audio.js';
 const { PX, HT, NL } = GLSL, HS = 256;
@@ -48,10 +49,10 @@ function weather(m, dt) {
 // ---------------------------------------------------------------- WebGL
 /** high: everything. lite: for phones, with shorter rays and without mirrors. */
 const LEVELS = {
-  high: { OCT: 4, SUNSTEPS: 9, SH1: 13, SH2: 8, MIRROR: 40, AIR: 6, lights: 14, shadows: 5, drops: 1 },
-  lite: { OCT: 3, SUNSTEPS: 7, SH1: 9, SH2: 6, MIRROR: 0, AIR: 4, lights: 9, shadows: 3, drops: 0.5 },
+  high: { OCT: 4, SUNSTEPS: 9, SH1: 13, SH2: 8, MIRROR: 40, AIR: 6, lights: 14, shadows: 5, drops: 1, casters: 90 },
+  lite: { OCT: 3, SUNSTEPS: 7, SH1: 9, SH2: 6, MIRROR: 0, AIR: 4, lights: 9, shadows: 3, drops: 0.5, casters: 26 },
 };
-const NAMES = ['GEO-1', 'LIT', 'MASK', 'BLUR', 'NEAR', 'WIDE', 'REF', 'VOL', 'DOWN', 'FIN', 'SKY', 'RING'], layers = ['marks', 'stand', 'glow', 'base'], more = ['figs', 'feet'], half = /base|feet/; // more: only needed while the picture is put together
+const NAMES = ['GEO-1', 'LIT', 'MASK', 'BLUR', 'SOFT', 'NEAR', 'WIDE', 'REF', 'VOL', 'DOWN', 'FIN', 'SKY', 'RING'], layers = ['marks', 'stand', 'glow', 'base'], more = ['figs', 'feet'], half = /base|feet/; // more: only needed while the picture is put together
 let gl, cv, main, cutting = null, prog = null, kits = {}, built = '', aim = '', wait = null, tex = {}, fb = {}, size = '', scale = 1, T, bolt = 0, nextBolt = 6, dtNow = 0.016, broken = 0;
 /** Where light stops getting brighter: [ground from, how hard, figures from, how hard]; what lies over figures: [effects on them, effects as a whole, haze and bloom on them]. */
 const TUNE = { knee: [0.2, 3.4, 0.14, 3], glow: [0.18, 0.7, 0.15] };
@@ -83,15 +84,15 @@ function ready(w) {
     const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = { loc: gl.getUniformLocation(p, a.name), type: a.type }; } out[n] = { p, u };
   }
   const first = w === wait; if (first) built = aim; prog = kits[built] = { ...(first ? {} : prog), ...out };
-  if (first) { target('warm', 4, 4, 2); target('warmg', 4, 4, 1, gl.RGBA32UI); pass('LIT', fb.warm, {}, { tG: fb.warmg.t[0], tMap: tex.noise, tHgt: tex.noise, tStand: tex.noise, tBase: tex.noise, tPuff: tex.noise, tBody: tex.noise }); } // its first use takes a moment, better now than in a fight
+  if (first) { target('warm', 4, 4, 2); target('warmg', 4, 4, 1, gl.RGBA32UI); pass('LIT', fb.warm, {}, { tG: fb.warmg.t[0], tMap: tex.noise, tHgt: tex.noise, tStand: tex.noise, tBase: tex.noise, tPuff: tex.noise, tBody: tex.noise, tShade: tex.noise }); } // its first use takes a moment, better now than in a fight
   return true;
 }
 function mk(f, w = gl.CLAMP_TO_EDGE) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, w], [gl.TEXTURE_WRAP_T, w]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; }
-function target(name, w, h, n = 1, fmt = gl.RGBA16F) { w = Math.max(1, w); h = Math.max(1, h); const o = fb[name] = { f: gl.createFramebuffer(), t: [], w, h }; gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); for (let i = 0; i < n; i++) { const t = mk(fmt === gl.RGBA16F ? gl.LINEAR : gl.NEAREST); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); o.t.push(t); } gl.drawBuffers(o.t.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); }
+function target(name, w, h, n = 1, fmt = gl.RGBA16F) { w = Math.max(1, w); h = Math.max(1, h); const o = fb[name] = { f: gl.createFramebuffer(), t: [], w, h }; gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); for (let i = 0; i < n; i++) { const t = mk(fmt !== gl.RGBA32UI ? gl.LINEAR : gl.NEAREST); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); o.t.push(t); } gl.drawBuffers(o.t.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); }
 function resize() {
   for (const o of Object.values(fb)) { o.t.forEach((t) => gl.deleteTexture(t)); gl.deleteFramebuffer(o.f); } fb = {}; const w = cv.width = Math.round(main.width * scale), h = cv.height = Math.round(main.height * scale);
   for (const l of [...layers, ...more]) { const k = half.test(l) ? 0.5 : scale; L2[l].canvas.width = Math.ceil(main.width * k); L2[l].canvas.height = Math.ceil(main.height * k); }
-  target('geo', w, h, 1, gl.RGBA32UI); target('lit', w, h, 2); target('ref', w, h); target('rip', w >> 1, h >> 1); for (const n of ['near', 'wide']) target(n, Math.ceil(w / 8), Math.ceil(h / 8)); target('vol', w >> 2, h >> 2); target('volb', w >> 2, h >> 2); for (const n of ['puff', 'puffb']) target(n, w >> 1, h >> 1); for (const n of ['body', 'bodyb']) target(n, w >> 2, h >> 2); for (let i = 1; i <= 4; i++) target('b' + i, w >> (i + 1), h >> (i + 1));
+  target('geo', w, h, 1, gl.RGBA32UI); target('lit', w, h, 2); target('ref', w, h); target('rip', w >> 1, h >> 1); for (const n of ['sha', 'shb']) target(n, Math.ceil(w * 0.6), Math.ceil(h * 0.6), 1, gl.RGBA8); for (const n of ['near', 'wide']) target(n, Math.ceil(w / 8), Math.ceil(h / 8)); target('vol', w >> 2, h >> 2); target('volb', w >> 2, h >> 2); for (const n of ['puff', 'puffb']) target(n, w >> 1, h >> 1); for (const n of ['body', 'bodyb']) target(n, w >> 2, h >> 2); for (let i = 1; i <= 4; i++) target('b' + i, w >> (i + 1), h >> (i + 1));
 }
 function pass(name, out, uni, tx, count = 0) {
   const { p, u } = prog[name]; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null); gl.viewport(0, 0, out ? out.w : cv.width, out ? out.h : cv.height); let n = 0;
@@ -125,12 +126,12 @@ function shapeOf(it, b, draw) {
   const s = { im: o.canvas, x, y, open, bx: b.x, by: b.y }; shapes.set(key, s); return s;
 }
 /** Draws something once more, without its light and its shadow. */
-function silent(it, l, how, draw) { const on = stage.on; l.save(); l.globalCompositeOperation = how; stage.on = { stand: l, marks: nil, glow: nil, top: nil, k: 1 }; draw(it, l); stage.on = on; l.restore(); }
+function silent(it, l, how, draw) { const on = stage.on; shade.pause(true); l.save(); l.globalCompositeOperation = how; stage.on = { stand: l, marks: nil, glow: nil, top: nil, k: 1 }; draw(it, l); stage.on = on; l.restore(); shade.pause(false); }
 const EDGE = [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]];
 /** Copies a cut-out, a dot wider on every side, so that the edge of a figure still belongs to it. */
 function grow(c, from, [x, y, w, h]) { x = Math.max(0, x); y = Math.max(0, y); w = Math.min(w, from.width - x); h = Math.min(h, from.height - y); if (w <= 0 || h <= 0) return; c.setTransform(1, 0, 0, 1, 0, 0); for (const [a, b] of EDGE) c.drawImage(from, x, y, w, h, x + a, y + b, w, h); }
 const painter = {
-  begin(m) { const s = main.width + 'x' + main.height + '/' + scale; if (size !== s) { size = s; resize(); } T = m; behind.length = solid0.length = 0; for (const l of [...layers, ...more]) { const c = L2[l]; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, c.canvas.width, c.canvas.height); } stage.on = { stand: L2.stand, marks: L2.marks, glow: L2.glow, top: main.getContext('2d'), k: scale }; },
+  begin(m) { const s = main.width + 'x' + main.height + '/' + scale; if (size !== s) { size = s; resize(); } T = m; behind.length = solid0.length = 0; for (const l of [...layers, ...more]) { const c = L2[l]; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, c.canvas.width, c.canvas.height); } stage.on = { stand: L2.stand, marks: L2.marks, glow: L2.glow, top: main.getContext('2d'), k: scale }; shade.gather({ a: T.a * scale, e: T.e * scale, f: T.f * scale }); },
   layer(n) { const c = L2[n], k = scale; c.setTransform(T.a * k, 0, 0, T.d * k, T.e * k, T.f * k); return c; },
   view: () => T,
   /** Trees and rocks without the piece of ground they are normally drawn with. */
@@ -161,17 +162,17 @@ const painter = {
     return { x, y, w, h, flat: it.k === 4 || it.k === 5 || it.k === 7 || it.k === 10, fixed: it.k === 0 || it.k === 11 || (it.o && it.o.kind === 'house') };
   },
   render(lights, heroes) {
-    stage.on = null; const m = G.map, W = now, Q = LEVELS[built], solid = m.wild || m.town ? 1 : 0, t = G.rt % 1000, zoom = T.a * scale; weather(m, dtNow);
+    stage.on = null; shade.done(); const m = G.map, W = now, Q = LEVELS[built], solid = m.wild || m.town ? 1 : 0, t = G.rt % 1000, zoom = T.a * scale; weather(m, dtNow);
     // the map as a small picture: what is there and what has been seen (fading in)
     if (mapKey !== m) { mapKey = m; mapBuf = new Uint8Array(m.w * m.h * 4); }
     for (let i = 0; i < m.w * m.h; i++) { const e = G.edge[i], on = G.explored[i] && (m.tiles[i] || e); mapBuf[i * 4] = solid ? 80 : !on ? 0 : m.tiles[i] ? 80 : e === 2 ? 160 : 255; mapBuf[i * 4 + 2] = m.road && m.road.has(i) ? (m.wild ? 128 : 255) : 0; const a = mapBuf[i * 4 + 3], want = on ? 255 : 0; mapBuf[i * 4 + 3] = a + Math.sign(want - a) * Math.min(14, Math.abs(want - a)); }
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindTexture(gl.TEXTURE_2D, tex.map); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, m.w, m.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, mapBuf);
     // heights around the camera, for shadows: walls in red, everybody who stands around in green
     const cx = (G.cam.x / 32 + G.cam.y / 16) / 2, cy = (G.cam.y / 16 - G.cam.x / 32) / 2, ox = Math.floor(cx) - HT / 2, oy = Math.floor(cy) - HT / 2, q = HS / HT; hx.globalCompositeOperation = 'source-over'; hx.fillStyle = '#000'; hx.fillRect(0, 0, HS, HS); hx.globalCompositeOperation = 'lighter';
-    const dot = (x, y, r, h) => { hx.fillStyle = `rgb(0,${Math.round(h * 200)},0)`; hx.beginPath(); hx.arc((x - ox) * q, (y - oy) * q, r * q, 0, 7); hx.fill(); };
-    for (let y = 0; y < HT; y++) for (let x = 0; x < HT; x++) { const X = x + ox, Y = y + oy, i = Y * m.w + X; if (X < 0 || Y < 0 || X >= m.w || Y >= m.h || m.tiles[i]) continue; if (solid) { if (G.edge[i]) dot(X + 0.5, Y + 0.5, 0.36, G.edge[i] === 2 ? 0.35 : 1); } else { hx.fillStyle = G.edge[i] === 2 ? '#2c0000' : '#aa0000'; hx.fillRect(x * q, y * q, q, q); } }
+    const dot = (x, y, r, h, own) => { const v = Math.round(h * 200); hx.fillStyle = own || shade.has(x, y) ? `rgb(0,0,${v})` : `rgb(0,${v},0)`; hx.beginPath(); hx.arc((x - ox) * q, (y - oy) * q, r * q, 0, 7); hx.fill(); };
+    for (let y = 0; y < HT; y++) for (let x = 0; x < HT; x++) { const X = x + ox, Y = y + oy, i = Y * m.w + X; if (X < 0 || Y < 0 || X >= m.w || Y >= m.h || m.tiles[i]) continue; if (solid) { if (G.edge[i]) dot(X + 0.5, Y + 0.5, 0.36, G.edge[i] === 2 ? 0.35 : 1, true); } else { hx.fillStyle = G.edge[i] === 2 ? '#2c0000' : '#aa0000'; hx.fillRect(x * q, y * q, q, q); } }
     for (const h of heroes) dot(h.x, h.y, 0.24, 1); for (const e of G.enemies) if (!e.dead) dot(e.x, e.y, Math.min(0.8, e.r * 0.8), e.boss ? 1.25 : 0.85); for (const e of G.minions) dot(e.x, e.y, 0.2, 0.8);
-    for (const p of G.props) { if (p.kind === 'house') { hx.fillStyle = 'rgb(0,250,0)'; hx.fillRect((p.x - 1 - ox) * q, (p.y - 1 - oy) * q, 2 * q, 2 * q); } else if (/npc|cage|wagon|stall|well|chest/.test(p.kind)) dot(p.x, p.y, 0.28, p.kind === 'chest' ? 0.4 : 0.9); }
+    for (const p of G.props) { if (p.kind === 'house') { hx.fillStyle = 'rgb(0,0,250)'; hx.fillRect((p.x - 1 - ox) * q, (p.y - 1 - oy) * q, 2 * q, 2 * q); } else if (/npc|cage|wagon|stall|well|chest/.test(p.kind)) dot(p.x, p.y, 0.28, p.kind === 'chest' ? 0.4 : 0.9, shade.stands(p)); }
     gl.bindTexture(gl.TEXTURE_2D, tex.hgt); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, hc);
     for (const l of layers) { gl.bindTexture(gl.TEXTURE_2D, tex[l]); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, l !== 'base'); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, L2[l].canvas); }
     // lights: brightest and nearest first, because only the first ones throw shadows
@@ -182,7 +183,7 @@ const painter = {
     const uL = new Float32Array(NL * 4), uC = new Float32Array(NL * 4); all.forEach((l, i) => { const k = soft(l, i, last) * (l.brief ? 0.55 : 1) * 1.9; uL.set([l.x, l.y, i ? 0.72 : 1.9, l.r], i * 4); uC.set([...l.c.map((v) => v * k), l.r > 1.6 && !l.brief && i < Q.shadows ? soft(l, i, lastS) : 0], i * 4); });
     if (W.storm > 0.5) { nextBolt -= dtNow; if (nextBolt < 0) { bolt = G.settings.shake ? 1 : 0.4; thunder(0.45 + Math.random() * 0.55); nextBolt = 6 + Math.random() * 11; } } bolt *= Math.exp(-dtNow * 6.5); const fl = bolt > 0.02 ? bolt * (0.75 + 0.25 * Math.sin(t * 70)) : 0;
     const uWv = new Float32Array(16), wv = G.waves.slice(-4); wv.forEach((w, i) => uWv.set([w.x, w.y, w.t * w.sp, Math.min(0.4, (w.pow * 11) / PX) * Math.max(0, 1 - (w.t * w.sp) / w.r)], i * 4));
-    const dark = G.event && G.event.kind === 'dark' ? 0.35 : G.ink > 0 ? 0.5 : 1, amb = W.ambc.map((v) => v * W.amb * dark * (solid ? 0.26 : 0.1) + fl * 0.05), sun = W.sunc.map((v, i) => v * W.sun * (m.town ? 0.75 : 1) * 0.62 + fl * [1.1, 1.25, 1.6][i]), dir = [0.62, -0.3, 0.72], dn = Math.hypot(...dir);
+    const dark = G.event && G.event.kind === 'dark' ? 0.35 : G.ink > 0 ? 0.5 : 1, amb = W.ambc.map((v) => v * W.amb * dark * (solid ? 0.22 : 0.1) + fl * 0.05), sun = W.sunc.map((v, i) => v * W.sun * (m.town ? 0.9 : 1) * 0.82 + fl * [1.1, 1.25, 1.6][i]), dir = [0.62, -0.3, 0.72], dn = Math.hypot(...dir);
     const com = { uRes: [cv.width, cv.height], uView: [T.e * scale, T.f * scale, zoom], uT: t, uOrg: [ox, oy], uMapS: [m.w, m.h], uN: all.length, uL, uC, uWn: wv.length, uWv, uSolid: solid, uAmb: amb, uDir: dir.map((v) => v / dn), uDirCol: sun, uWet: W.wet, uCover: solid ? W.cover : 0, uCloud: W.cloud, uWind: W.wind, uNat: solid ? NATURE[m.nature] || 1 : 0, uLight: solid ? 2 - 1.15 * W.cover : 2.3, uFog: W.fog * (solid ? 0.75 : 1), uBloom: W.bloom, uExp: 1.5, uSat: 0.94, uCool: W.cool, uWarm: W.warm, uFlash: fl, uGrey: heroes.every((h) => h.dead) ? 1 : 0, uCold: Math.min(1, G.cold || 0), uF: mute(lin(G.pal.f1, 0.42), 0.42), uW: mute(lin(G.pal.wt, 0.95), 0.4), uCam: [G.cam.x, G.cam.y], uSpan: [cv.width / zoom + 90, cv.height / zoom + 330], uTint: [1, 1, 1], uPower: 1, uKnee: TUNE.knee, uGlow: TUNE.glow };
     const map = { tMap: tex.map, tHgt: tex.hgt }, area = (com.uSpan[0] * com.uSpan[1]) / 1e6; gl.disable(gl.BLEND);
     /** Sky things of one kind: how many, and how they are painted. */
@@ -192,8 +193,9 @@ const painter = {
     // cushions and bodies for the figures
     const blur = (a, b, r) => { const o = { uPx: [1 / a.w, 1 / a.h] }; pass('BLUR', b, { ...o, uDirB: [r, 0] }, { tA: a.t[0] }); pass('BLUR', a, { ...o, uDirB: [0, r] }, { tA: b.t[0] }); };
     pass('MASK', fb.puff, { ...com, uRes: [fb.puff.w, fb.puff.h], uBody: 0 }, { tStand: tex.stand }); blur(fb.puff, fb.puffb, Math.max(0.35, zoom * 0.42)); pass('MASK', fb.body, { ...com, uRes: [fb.body.w, fb.body.h], uBody: 1 }, { tStand: tex.stand }); blur(fb.body, fb.bodyb, Math.max(0.4, zoom * 0.62));
+    { const n = solid ? 3 : 4, a = fb.sha, s = a.w / cv.width, lamps = [0, 1, 2, 3].map((i) => (i < n ? (i < Q.shadows && all[i] && uC[i * 4 + 3] > 0 ? all[i] : null) : sun[2] > 0.001 ? { dir: [dir[0] / dir[2], dir[1] / dir[2]] } : null)).map((l, i) => l && (l.dir ? l : i ? { x: l.x, y: l.y, r: l.r } : { x: l.x + 0.6, y: l.y - 0.9, r: l.r + 1 })); com.uCast = n; shade.paint(gl, a, [T.e * scale * s, T.f * scale * s, zoom * s], lamps, Q.casters, { map: m, edge: G.edge, props: G.props, mid: [cx, cy] }); pass('SOFT', fb.shb, { uPx: [1 / a.w, 1 / a.h], uWide: Math.max(1.5, zoom * s * 5) }, { tA: a.t[0] }); }
     pass('GEO' + styleOf(m), fb.geo, com, { ...map, tMarks: tex.marks, tRip: fb.rip.t[0] });
-    pass('LIT', fb.lit, com, { ...map, tG: fb.geo.t[0], tStand: tex.stand, tBase: tex.base, tPuff: fb.puff.t[0], tBody: fb.body.t[0] });
+    pass('LIT', fb.lit, com, { ...map, tG: fb.geo.t[0], tStand: tex.stand, tBase: tex.base, tPuff: fb.puff.t[0], tBody: fb.body.t[0], tShade: fb.shb.t[0] });
     if (Q.MIRROR) { pass('NEAR', fb.near, {}, { tStand: tex.stand, tNor: fb.lit.t[1] }); pass('WIDE', fb.wide, com, { tA: fb.near.t[0] }); }
     pass('REF', fb.ref, com, { tNear: fb.wide.t[0], tLit: fb.lit.t[0], tNor: fb.lit.t[1], tStand: tex.stand, tBase: tex.base, tGlow: tex.glow });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

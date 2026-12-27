@@ -82,6 +82,8 @@ function reshape(m, build) {
   }
   const lift = low0 - low1; for (let b = 0; b < m.bones; b++) pal[b * 12 + 7] += lift;
 }
+/** The bones of a figure at a moment, as they go to the graphics card: for its shadow. */
+export function pose(fig, clip, at, from, mixed) { const m = book[fig.m], L = Math.max(1, m.bones) * 12; if (from) { bones(m, from[0], from[1]); prior.set(pal.subarray(0, L)); } bones(m, clip, at); if (from) for (let e = 0; e < L; e++) pal[e] = prior[e] + (pal[e] - prior[e]) * mixed; reshape(m, fig.build); return pal.subarray(0, L); }
 const ID1 = [1, 1, 1];
 /** How wide and high the figure is right now, in tiles: from a ball around what hangs on every bone. */
 function extent(m, parts, vx, vy) {
@@ -154,6 +156,7 @@ export function show(c, fig, clip, at, yaw = 0.8, size = 1, steps = 0) {
     if (A.m === fig.m && A.clip && A.clip !== clip) { A.from = [A.clip, A.at]; A.since = A.t; A.soft = !cl || cl.loop ? 0.15 : 0.07; } else if (A.m !== fig.m) A.from = null;
     if (A.from) { mixed = (A.t - A.since) / A.soft; if (mixed >= 1 || mixed < 0) A.from = null; else { mixed = mixed * mixed * (3 - 2 * mixed); from = A.from; } } A.m = fig.m; A.clip = clip; A.at = now;
   }
+  if (!front && models.cast) models.cast(t, A, fig, clip, now, from, mixed, yaw, size);
   const key = who + '|' + clip + st + '.' + n + (c2 ? '/' + s2 : '') + '|' + dir + '.' + D; let q = from ? null : cells.get(key); if (!front) crowd++;
   if (A && A.who === who && good(A.q) && (!q || (pages.length === PAGES && q.p === pages[(page + 1) % PAGES]))) { wishes.push({ A, who, key: from ? null : key, fig, clip, now, yaw: (dir / D) * Math.PI * 2, size, k, from, mixed }); A.shown = A.t; return put(q || A.q); } // also when the sheet it is on will be wiped next
   if (q) models.hits++; else if (!front && !(A && A.vip) && spent > (A && A.waits > 2 ? BUDGET * 2.5 : BUDGET) && (q = A && A.who === who && good(A.q) ? A.q : latest.get(who))) { models.late++; if (A) A.waits = (A.waits || 0) + 1; }
