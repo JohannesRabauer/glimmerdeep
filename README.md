@@ -22,7 +22,7 @@ PC, Tablet, Handy / phone · 🇩🇪 🇬🇧 · keine Werbung, keine Käufe / 
 |:---:|:---:|
 | <img src="docs/screenshots/mage.jpg" alt="The Storm Mage freezes a crowd in the Spore Grotto"><br>**Sturmmagierin / Storm Mage** | <img src="docs/screenshots/horde.jpg" alt="The Bonecaller with her skeletons, a hound, a lantern ghost and a bone giant in the Shard Mines"><br>**Knochenruferin / Bonecaller** |
 | <img src="docs/screenshots/panda.jpg" alt="The Shapeshifter as a furious panda in the Blighted Fields"><br>**Gestaltwandler / Shapeshifter** | <img src="docs/screenshots/two-players.jpg" alt="Shadowrunner and Rogue fighting side by side on one screen"><br>**Zu zweit / Two players** |
-| <img src="docs/screenshots/watch.jpg" alt="The Iron Warden holds the circle of a lantern’s light among sunken bookshelves"><br>**Die Nachtwache / The Night Watch** | <img src="docs/screenshots/slips.jpg" alt="Three duty slips on a clipboard, each with a gift and a nuisance"><br>**Dienstzettel für den Abgrund / Duty slips for the Abyss** |
+| <img src="docs/screenshots/archive.jpg" alt="The Iron Warden among scribes and ink horrors in the Sunken Archive"><br>**Versunkenes Archiv / Sunken Archive** | <img src="docs/screenshots/slips.jpg" alt="Three duty slips on a clipboard, each with a gift and a nuisance"><br>**Dienstzettel für den Abgrund / Duty slips for the Abyss** |
 | <img src="docs/screenshots/skills.jpg" alt="The skill screen with the runes of Starfall"><br>**Fähigkeiten und Runen / Skills and runes** | <img src="docs/screenshots/village.jpg" alt="The village of Lanternbrook at night"><br>**Laternenau / Lanternbrook** |
 
 ---

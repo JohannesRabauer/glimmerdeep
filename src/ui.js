@@ -728,7 +728,7 @@ export function initUI(api) {
   lastA = performance.now();
   setInterval(() => {
     animT += 0.05; if (stale && !held) { stale = false; if (panel && (panel !== 'room' || !(document.activeElement && document.activeElement.tagName === 'INPUT'))) { render(); if (document.body.classList.contains('pad') || document.body.classList.contains('keys')) remark($('modal')); } }
-    if (!$('title').hidden) $('title').querySelectorAll('canvas[data-hero]').forEach((cv) => { const r = cv.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) drawPortrait(cv, 'hero', cv.dataset.hero, animT, cv.dataset.slot ? (shown[cv.dataset.slot] || {}).equip : null); });
+    if (!$('title').hidden) $('title').querySelectorAll('canvas[data-hero]').forEach((cv) => { const r = cv.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) drawPortrait(cv, 'hero', cv.dataset.hero, animT, cv.dataset.slot ? (shown[cv.dataset.slot] || {}).equip : null, !cv.dataset.slot); });
     if (panel === 'board') $('modal').querySelectorAll('canvas[data-mob]').forEach((cv) => drawMugshot(cv, ENEMIES[cv.dataset.mob], animT));
     if (panel === 'join') $('modal').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT, null));
     const P = A.getP(), dt = Math.min(0.2, (performance.now() - lastA) / 1000); lastA = performance.now(); sceneT += dt;

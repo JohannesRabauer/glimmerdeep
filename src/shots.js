@@ -229,7 +229,7 @@ const SHOTS = {
     const a = o.a, M = MOOD[a], b = go(t, 1.35, 0.35), z = mix(1, 1.14, go(t, 0, 1.4)) + (t > 1.5 ? 0.16 * Math.exp(-(t - 1.5) * 3) : 0) + t * 0.008; sky(c, w, h, '#020104', shade(M.far, 0.9));
     shot(c, w, h, { z, ...jolt(t - 1.5, 7, o) }, (S) => {
       S.at(0.3, () => { glow(c, 0, 0, 170, M.light, 0.3 + 0.45 * b); rays(c, 0, -4, 260, M.light, t, 0.45 + 0.6 * b, 11); });
-      S.at(1, () => { const s = [2.5, 2.35, 2.5, 2.4, 2.45][a], y = [66, 70, 66, 70, 78][a]; E(c, 0, y, 78, 13, 'rgba(0,0,0,0.6)', null); guard(c, a, 0, y, s, t * (1 + b)); shape(c, '#030206', 1 - b, (q) => guard(q, a, 0, y, s, t)); });
+      S.at(1, () => { const s = [2.5, 1.95, 2.1, 1.95, 1.9][a], y = [66, 70, 70, 70, 74][a]; E(c, 0, y, 78, 13, 'rgba(0,0,0,0.6)', null); guard(c, a, 0, y, s, t * (1 + b)); shape(c, '#030206', 1 - b, (q) => guard(q, a, 0, y, s, t)); });
       S.at(1.4, () => air(c, a, S.X, S.Y, t * 2.4, 46));
     }); if (!o.calm) wash(c, w, h, '#fff', 0.75 * (1 - Math.abs(t - 1.5) / 0.16)); title(c, w, h, t, 1.75, o, 0.83);
   },

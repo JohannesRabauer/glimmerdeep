@@ -857,22 +857,24 @@ function drawBuilt(c, id, t) {
   else { shadow(c, 18); P(c, [-15, 0, -13, -16, 13, -16, 15, 0, 0, 6], '#6a6c78'); RR(c, -8, -11, 16, 6, 1, '#c89a3a', INK, 1); c.save(); c.translate(0, -17); c.scale(1.7, 1.7); drawProp(c, { kind: 'hen', x: 0 }, 0); c.globalCompositeOperation = 'source-atop'; c.restore(); glow(c, 0, -34, 26, '#ffe0a0', 0.25 + 0.1 * Math.sin(t * 2)); }
 }
 /** Portrait for dialogs and story pages. */
-export function drawPortrait(canvas, who, cls, t = 0, gear = null) {
+/** full: the whole figure; otherwise people show head and shoulders, so that there is a face to look at. */
+export function drawPortrait(canvas, who, cls, t = 0, gear = null, full = false) {
   const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
   c.clearRect(0, 0, w, h);
   c.save(); c.translate(w / 2, h * 0.86);
   const s = w / 64;
-  if (who === 'hero') { c.scale(s * 1.08, s * 1.08); c.translate(-2.5, 0); drawHero(c, cls, { t, face: 1, gear }); }
+  const k = people3D() ? (full ? 0.8 : 1.62) : 1.08, bust = people3D() && !full, person = (z, tall = 1) => { if (bust) z /= Math.max(1, tall); c.scale(z, z); if (bust) c.translate(0, 47 * tall - (h * 0.44) / z); };
+  if (who === 'hero') { person(s * k); c.translate(full ? -1 : -2, 0); drawHero(c, cls, { t, face: 1, gear }); }
   else if (who === 'lantern') { c.scale(s * 0.6, s * 0.6); drawProp(c, { kind: 'lantern' }, t, { lights: 0 }); }
   else if (who === 'lights') { c.scale(s * 0.6, s * 0.6); drawProp(c, { kind: 'lantern' }, t, { lights: 5 }); }
-  else { const L = NPC_LOOK[who] || NPC_LOOK.oma; if (L[0] === 'folk') { c.scale(s * 1.15, s * 1.15); drawFolk(c, who, t); } else if (L[0] === 'hero') { c.scale(s * 1.2, s * 1.2); drawHero(c, L[1], { t, face: 1, calm: 1, pal: palOf(who) }); } else { const z = s * (BOSS_NPC[who] ? 1 : 0.81 * L[2]); c.scale(z, z); drawCreature(c, L[0], L[1], t); } }
+  else { const L = NPC_LOOK[who] || NPC_LOOK.oma; if (L[0] === 'folk') { person(s * (bust ? 1.62 : 1.15), FOLK[who].s * 0.97); drawFolk(c, who, t); } else if (L[0] === 'hero') { person(s * (bust ? 1.62 : 1.2)); drawHero(c, L[1], { t, face: 1, calm: 1, pal: palOf(who) }); } else if (bust && CAST.CAST[L[0]].f.m === 'man') { person(s * 1.62, CAST.CAST[L[0]].s); drawCreature(c, L[0], L[1], t); } else { const z = s * (BOSS_NPC[who] ? 1 : 0.81 * L[2]); c.scale(z, z); drawCreature(c, L[0], L[1], t); } }
   c.restore();
   // a lantern from the upper left, the dark from the lower right: portraits stand in the same light as the game
   lamplight(c, w, h);
 }
 /** A monster's face for a poster: no colours left, only ink on paper. */
 export function drawMugshot(canvas, d, t) {
-  const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height, s = w / 78; c.clearRect(0, 0, w, h); c.save(); c.translate(w / 2, h * 0.84); c.scale(s, s); drawCreature(c, d.shape, d.color, t, { scale: d.r > 0.45 ? 0.95 : 1.25, face: 1 }); c.restore();
+  const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height, s = w / 78; c.clearRect(0, 0, w, h); c.save(); c.translate(w / 2, h * 0.84); c.scale(s, s); drawCreature(c, d.shape, d.color, t, { scale: (d.r > 0.45 ? 0.95 : 1.25) * (people3D() && CAST.CAST[d.shape]?.f.m === 'man' ? 0.8 : d.shape === 'bat' ? 0.72 : 1), face: 1 }); c.restore();
   c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(96,58,26,0.42)'; c.fillRect(0, 0, w, h); c.restore(); lamplight(c, w, h);
 }
 function lamplight(c, w, h) {

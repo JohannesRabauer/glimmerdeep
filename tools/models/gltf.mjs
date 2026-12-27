@@ -17,7 +17,8 @@ export function open(file) {
   const up = []; j.nodes.forEach((n, i) => (n.children || []).forEach((k) => { up[k] = i; }));
   return { j, acc, image, up, file };
 }
-const tmp = path.join(process.env.TMP || '/tmp', 'glimmer-pic');
+const tmp = path.join(process.env.TMP || '/tmp', 'glimmer-pic-' + process.pid);
+process.on('exit', () => fs.rmSync(tmp, { force: true }));
 function picture(buf) {
   fs.writeFileSync(tmp, buf); const d = execFileSync('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-i', tmp, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1e9 });
   const png = buf.readUInt32BE(0) === 0x89504e47; let w, h; if (png) { w = buf.readUInt32BE(16); h = buf.readUInt32BE(20); } else { w = h = Math.sqrt(d.length / 4); } return { w, h, d };

@@ -9,19 +9,22 @@ export const models = { off: false, ready: false, made: 0, hits: 0, late: 0, ms:
 
 const VS = `#version 300 es
 precision highp float; layout(location=0) in vec3 p; layout(location=1) in float slot; layout(location=2) in vec3 n; layout(location=3) in vec3 o; layout(location=4) in vec4 c; layout(location=5) in vec4 j; layout(location=6) in vec4 w;
-uniform vec4 B[180]; uniform vec4 D[32]; uniform float K; uniform mat4 V; uniform vec2 line; out vec4 col; out vec3 N; out float hi;
+uniform vec4 B[180]; uniform vec4 D[32]; uniform float K; uniform mat4 V; uniform vec2 line; out vec4 col; out vec3 N; out float hi; out vec3 bp;
 vec3 mv(int i, vec4 q){ return vec3(dot(B[i],q), dot(B[i+1],q), dot(B[i+2],q)); }
 void main(){ vec4 q = vec4(p*K, 1.); vec3 s = vec3(0.), m = vec3(0.); vec3 d = line.x > 0. ? o : n;
   for (int e=0;e<4;e++) if (w[e] > 0.) { int i = int(j[e])*3; s += w[e]*mv(i, q); m += w[e]*mv(i, vec4(d, 0.)); }
-  m = normalize(m); N = normalize(mat3(V)*m*vec3(line.y, 1., 1.)); gl_Position = V*vec4(s, 1.); hi = s.y;
+  m = normalize(m); N = normalize(mat3(V)*m*vec3(line.y, 1., 1.)); gl_Position = V*vec4(s, 1.); hi = s.y; bp = q.xyz;
   if (line.x > 0.) { vec2 f = normalize(vec2((mat3(V)*m).x*line.y, (mat3(V)*m).y) + 1e-5); gl_Position.xy += f*vec2(line.x, line.x*line.y); gl_Position.z += .004; }
   vec4 dye = D[int(slot) & 31]; float l = dot(c.rgb, vec3(.3,.59,.11)); col = vec4(mix(c.rgb, min(dye.rgb*l, vec3(1.)), dye.a), c.a); }`;
 const FS = `#version 300 es
-precision highp float; in vec4 col; in vec3 N; in float hi; uniform vec4 tint; uniform vec4 ink; uniform float ghost; uniform float world; out vec4 f;
+precision highp float; in vec4 col; in vec3 N; in float hi; in vec3 bp; uniform float grit; uniform vec4 tint; uniform vec4 ink; uniform float ghost; uniform float world; out vec4 f;
+float h3(vec3 p){ p = fract(p*.3183 + .1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float ns(vec3 p){ vec3 i = floor(p), q = p - i; q = q*q*(3.-2.*q); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),q.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),q.x),q.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),q.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),q.x),q.y),q.z); }
 void main(){ if (ink.a > 0.) { f = vec4(ink.rgb, 1.)*ink.a; return; }
   vec3 n = normalize(N); if (!gl_FrontFacing) n = -n; float l = dot(n, normalize(vec3(-.5,.74,.55))), up = n.y*.5+.5, sat = max(col.r,max(col.g,col.b)) - min(col.r,min(col.g,col.b));
-  float cold = step(1.5, tint.a); vec3 c = mix(col.rgb, vec3(dot(col.rgb, vec3(.3,.59,.11))), cold*.72); c = mix(c, c*tint.rgb, tint.a - cold*2.); float key = smoothstep(-.05, .8, l), rim = pow(1.-max(n.z, 0.), 2.5)*smoothstep(-.2, .7, n.y + n.x*.3);
-  vec3 r = c*(vec3(.50,.48,.58) + vec3(.20,.20,.23)*up + vec3(.58,.55,.46)*key); r += rim*(.10 + c*.35)*(world > 0. ? .5 : 1.);
+  float cold = step(1.5, tint.a); vec3 c = mix(col.rgb, vec3(dot(col.rgb, vec3(.3,.59,.11))), cold*.72); c = mix(c, c*tint.rgb, tint.a - cold*2.); float dirt = 0.; if (grit > 0.) { float a = ns(bp*9.), b = ns(bp*vec3(34.,15.,34.)), e = h3(floor(bp*60.)); dirt = smoothstep(.42,.75,a*.6+b*.4)*mix(1., .3, smoothstep(.64,.7,bp.y)); // stains, streaks and scratches, more of them towards the boots
+    c = mix(c, vec3(dot(c, vec3(.3,.59,.11))), .3*grit); c *= 1. - grit*(.42*dirt + .2*(1.-e)); c = mix(c, vec3(.17,.13,.10), grit*.6*(1.-smoothstep(.02,.4,hi + (a-.5)*.25))); c += grit*.10*smoothstep(.72,.9,b)*(1.-dirt); } float key = smoothstep(-.05, .8, l), rim = pow(1.-max(n.z, 0.), 2.5)*smoothstep(-.2, .7, n.y + n.x*.3);
+  vec3 r = c*(vec3(.50,.48,.58) + vec3(.20,.20,.23)*up + vec3(.58,.55,.46)*key); if (grit > 0.) r *= mix(1., .62 + .5*smoothstep(-.35,.75,l), grit); r += rim*(.10 + c*.35)*(world > 0. ? .5 : 1.); if (grit > 0. && world > 0.) r = r*(1. + .2*grit) + vec3(.26,.23,.19)*rim*grit; // thin figures need a clear edge against the floor
   float gloss = (1.-smoothstep(.05,.2,sat))*smoothstep(.25,.6,col.g); r += gloss*pow(max(dot(n, normalize(vec3(-.3,.62,.8))), 0.), 22.)*(world > 0. ? .25 : .5);
   r *= mix(.72, 1., smoothstep(-.05, .45, hi)); { float m = max(r.r, max(r.g, r.b)), own = max(col.r, max(col.g, col.b)); if (world > 0.) r = mix(vec3(dot(r, vec3(.3,.59,.11))), r, .9); r *= mix(1., (.2 + m*.72)/max(m, .02), max(0., world)*smoothstep(.1, .17, own)); } // in the world everything darker than this counts as an ink line, see look.js
   if (world < 0.) { r = mix(vec3(dot(r, vec3(.3,.59,.11))), r, .82); float m = max(r.r, max(r.g, r.b)); r *= (.13 + m*-world)/max(m, .02); } // things: as dark as the drawn ones, the lamps of the world do the rest
@@ -33,7 +36,7 @@ function start() {
     const cv = document.createElement('canvas'); cv.width = cv.height = 512; gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true, powerPreference: 'high-performance' }); if (!gl) throw 0;
     const sh = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) { console.error('model shader: ' + gl.getShaderInfoLog(q)); throw 0; } return q; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error('model shader: ' + gl.getProgramInfoLog(prog)); throw 0; }
-    U = Object.fromEntries(['B', 'D', 'K', 'V', 'line', 'tint', 'ink', 'ghost', 'world'].map((n) => [n, gl.getUniformLocation(prog, n)])); gl.useProgram(prog); gl.enable(gl.DEPTH_TEST);
+    U = Object.fromEntries(['B', 'D', 'K', 'V', 'line', 'tint', 'ink', 'ghost', 'world', 'grit'].map((n) => [n, gl.getUniformLocation(prog, n)])); gl.useProgram(prog); gl.enable(gl.DEPTH_TEST);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); models.ready = false; }); cv.addEventListener('webglcontextrestored', () => { gl = null; for (const s of Object.values(sets)) s.buf = null; forget(); if (start()) models.ready = true; });
   } catch { gl = null; broken = true; } return !!gl;
 }
@@ -63,6 +66,22 @@ function bones(m, clip, at) {
   const c = m.clips[clip]; if (!c) { for (let b = 0; b < Math.max(1, m.bones); b++) pal.set(ID, b * 12); return; }
   const f = c.loop ? (((at % 1) + 1) % 1) * c.n : Math.max(0, Math.min(1, at)) * (c.n - 1), i = Math.floor(f) % c.n, k = c.loop ? (i + 1) % c.n : Math.min(c.n - 1, i + 1), t = f - Math.floor(f), L = m.bones * 12, a = i * L, b = k * L, q = m.q; for (let e = 0; e < L; e++) pal[e] = (c.m[a + e] * (1 - t) + c.m[b + e] * t) * q;
 }
+/**
+ * Other proportions on the same movements: every bone gets longer or thicker in the resting figure, and whatever hangs on it moves along.
+ * build: {bone name without side: [x, y, z]}; the arms rest stretched out sideways, so x is their length, for everything else it is y.
+ */
+const was = new Float32Array(64 * 12), QP = new Float32Array(64 * 3);
+function reshape(m, build) {
+  if (!build || !m.hinge) return; const on = (o, a, x, y, z, r) => a[o + r * 4] * x + a[o + r * 4 + 1] * y + a[o + r * 4 + 2] * z; was.set(pal.subarray(0, m.bones * 12)); let low0 = 1e9, low1 = 1e9;
+  for (let b = 0; b < m.bones; b++) {
+    const [a, x, y, z] = m.hinge[b], o = b * 12, n = m.names[b].split('.')[0], s = build[m.names[b]] || build[n] || ID1;
+    for (let r = 0; r < 3; r++) { const here = on(o, was, x, y, z, r) + was[o + r * 4 + 3]; if (a < 0) { QP[b * 3 + r] = here; continue; } const p = m.hinge[a], sa = build[m.names[a]] || build[m.names[a].split('.')[0]] || ID1; QP[b * 3 + r] = QP[a * 3 + r] + on(a * 12, was, (x - p[1]) * sa[0], (y - p[2]) * sa[1], (z - p[3]) * sa[2], r) + here - on(a * 12, was, x, y, z, r) - was[a * 12 + r * 4 + 3]; }
+    if (n === 'foot' || n === 'toes') { low0 = Math.min(low0, on(o, was, x, y, z, 1) + was[o + 7]); low1 = Math.min(low1, QP[b * 3 + 1]); }
+    for (let r = 0; r < 3; r++) { for (let e = 0; e < 3; e++) pal[o + r * 4 + e] = was[o + r * 4 + e] * s[e]; pal[o + r * 4 + 3] = QP[b * 3 + r] - on(o, pal, x, y, z, r); }
+  }
+  const lift = low0 - low1; for (let b = 0; b < m.bones; b++) pal[b * 12 + 7] += lift;
+}
+const ID1 = [1, 1, 1];
 /** How wide and high the figure is right now, in tiles: from a ball around what hangs on every bone. */
 function extent(m, parts, vx, vy) {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -82,12 +101,12 @@ function paint(fig, clip, at, yaw, size, k, front) {
   const m = book[fig.m], el = front ? 0.2 : Math.PI / 6, cy = Math.cos(yaw), sy = Math.sin(yaw), se = Math.sin(el), ce = Math.cos(el);
   // right, up and towards the viewer, already turned with the figure
   const turn = (x, y, z) => [x * cy - z * sy, y, x * sy + z * cy], vx = turn(H, 0, -H), vy = turn(-H * se, ce, -H * se), vz = turn(H * ce, se, H * ce), st = fig.stretch || [1, 1, 1];
-  bones(m, clip, at); const [x0, x1, y0, y1] = extent(m, fig.parts, vx, vy), z = TILE * size * k, sx = st[0], pad = 2.5; let w = Math.ceil((x1 - x0) * z * sx + pad * 2), h = Math.ceil((y1 - y0) * z * st[1] + pad * 2); if (!(w > 0 && h > 0)) return null;
+  bones(m, clip, at); reshape(m, fig.build); const [x0, x1, y0, y1] = extent(m, fig.parts, vx, vy), z = TILE * size * k, sx = st[0], pad = 2.5; let w = Math.ceil((x1 - x0) * z * sx + pad * 2), h = Math.ceil((y1 - y0) * z * st[1] + pad * 2); if (!(w > 0 && h > 0)) return null;
   const cv = gl.canvas; if (w > 2048 || h > 2048) return null; if (w > cv.width || h > cv.height) { cv.width = Math.max(cv.width, Math.ceil(w / 256) * 256); cv.height = Math.max(cv.height, Math.ceil(h / 256) * 256); }
   gl.viewport(0, cv.height - h, w, h); gl.scissor(0, cv.height - h, w, h); gl.enable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   const X = (2 * z * sx) / w, Y = (2 * z * st[1]) / h, ox = (2 * (pad - x0 * z * sx)) / w - 1, oy = (2 * (pad - y0 * z * st[1])) / h - 1, Z = -0.12;
   gl.uniformMatrix4fv(U.V, false, [vx[0] * X, vy[0] * Y, vz[0] * Z, 0, vx[1] * X, vy[1] * Y, vz[1] * Z, 0, vx[2] * X, vy[2] * Y, vz[2] * Z, 0, ox, oy, 0, 1]);
-  bind(m.S); gl.uniform4fv(U.B, pal.subarray(0, Math.max(1, m.bones) * 12)); const T = fig.tint ? [...hex(fig.tint), (fig.tintA ?? 1) + (fig.cold ? 2 : 0)] : [1, 1, 1, 0]; gl.uniform4f(U.tint, ...T); gl.uniform1f(U.ghost, fig.ghost ?? 1); gl.uniform1f(U.world, front ? 0 : fig.dim ? -fig.dim : 1);
+  bind(m.S); gl.uniform4fv(U.B, pal.subarray(0, Math.max(1, m.bones) * 12)); const T = fig.tint ? [...hex(fig.tint), (fig.tintA ?? 1) + (fig.cold ? 2 : 0)] : [1, 1, 1, 0]; gl.uniform4f(U.tint, ...T); gl.uniform1f(U.ghost, fig.ghost ?? 1); gl.uniform1f(U.grit, fig.grit || 0); gl.uniform1f(U.world, front ? 0 : fig.dim ? -fig.dim : 1);
   const go = (ln) => { for (const n of fig.parts) { const p = m.parts[n]; if (!p) continue; dyes.fill(0); const d = fig.dye && (fig.dye[n] || fig.dye['*']); if (d) for (const s in d) { const q = hex(d[s]), r = Math.max(0.08, p.f[s] || 0.5), o = (s & 31) * 4; dyes[o] = q[0] / r; dyes[o + 1] = q[1] / r; dyes[o + 2] = q[2] / r; dyes[o + 3] = 1; } gl.uniform4fv(U.D, dyes); gl.uniform1f(U.K, p.k * 32767);
     const a = p.at, A = (i, c, t, nrm, o) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, c, t, nrm, 28, a + o); }; A(0, 3, gl.SHORT, true, 0); A(1, 1, gl.UNSIGNED_BYTE, false, 6); A(2, 3, gl.BYTE, true, 8); A(3, 3, gl.BYTE, true, 12); A(4, 4, gl.UNSIGNED_BYTE, true, 16); A(5, 4, gl.UNSIGNED_BYTE, false, 20); A(6, 4, gl.UNSIGNED_BYTE, true, 24); gl.drawElements(gl.TRIANGLES, p.len, gl.UNSIGNED_SHORT, p.idx); } };
   gl.uniform4f(U.ink, 0, 0, 0, 0); gl.uniform2f(U.line, 0, 1); go();
@@ -122,7 +141,7 @@ export function show(c, fig, clip, at, yaw = 0.8, size = 1, steps = 0) {
 }
 /** Where a point fixed to a bone is right now, in the same measure as show() draws: for lights and trails. */
 export function spot(fig, clip, at, yaw, size, bone, x, y, z) {
-  const m = book[fig.m]; bones(m, clip, at); const o = bone * 12, X = pal[o] * x + pal[o + 1] * y + pal[o + 2] * z + pal[o + 3], Y = pal[o + 4] * x + pal[o + 5] * y + pal[o + 6] * z + pal[o + 7], Z = pal[o + 8] * x + pal[o + 9] * y + pal[o + 10] * z + pal[o + 11], el = models.front ? 0.2 : Math.PI / 6, cy = Math.cos(yaw), sy = Math.sin(yaw), wx = X * cy + Z * sy, wz = -X * sy + Z * cy, k = TILE * size;
+  const m = book[fig.m]; bones(m, clip, at); reshape(m, fig.build); const o = bone * 12, X = pal[o] * x + pal[o + 1] * y + pal[o + 2] * z + pal[o + 3], Y = pal[o + 4] * x + pal[o + 5] * y + pal[o + 6] * z + pal[o + 7], Z = pal[o + 8] * x + pal[o + 9] * y + pal[o + 10] * z + pal[o + 11], el = models.front ? 0.2 : Math.PI / 6, cy = Math.cos(yaw), sy = Math.sin(yaw), wx = X * cy + Z * sy, wz = -X * sy + Z * cy, k = TILE * size;
   return [(wx - wz) * H * k, ((wx + wz) * H * Math.sin(el) - Y * Math.cos(el)) * k];
 }
 /** What a body does, read from what it did since the last picture: turns towards where it walks (or to a target, when it stands), and swings when its game says so. */

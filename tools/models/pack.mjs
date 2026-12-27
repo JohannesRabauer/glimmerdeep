@@ -92,7 +92,7 @@ function rig(name, R) {
     for (const ms of fr) for (const m of ms) for (const e of [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14]) far = Math.max(far, Math.abs(m[e])); clips[key].fr = fr;
   }
   const q = 32000 / far; for (const c of Object.values(clips)) { const a = new Int16Array(c.n * used.length * 12); let o = 0; for (const ms of c.fr) for (const m of ms) for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) a[o++] = Math.round(m[k * 4 + r] * q); delete c.fr; c.at = put(Buffer.from(a.buffer)); }
-  return { bones: used.length, q: 1 / q, parts, clips, ...(R.swatch && main ? { names: used.map((j) => main.j.nodes[joints[j]].name) } : {}) };
+  return { bones: used.length, q: 1 / q, parts, clips, ...(R.swatch && main ? { names: used.map((j) => main.j.nodes[joints[j]].name), hinge: used.map((j) => { let k = main.up[joints[j]]; while (k != null && !used.some((u) => joints[u] === k)) k = main.up[k]; return [k == null ? -1 : used.findIndex((u) => joints[u] === k), ...M.at(M.mul(S, M.inv(ibm[joints[j]])), 0, 0, 0).map((v) => +v.toFixed(4))]; }) } : {}) };
 }
 function thing(T) {
   const parts = {}, m = { v: [], i: [] }; if (T.split) {
