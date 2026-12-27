@@ -4,6 +4,14 @@ import { ACTS } from './data.js';
 import { legendOf } from './relics.js';
 import { beasts } from './beasts.js';
 import { scenery } from './scenery.js';
+import * as CAST from './cast.js';
+import { models, gait, has, newFrame } from './models.js';
+export { models, gait, newFrame };
+export const { GIANT, LAMPLESS, buried } = CAST;
+/** Is there a 3D model for this kind (and is it loaded)? */
+export const modelled = (shape) => CAST.knows(shape), people3D = () => has('man'), lies = (shape) => CAST.falls(shape);
+/** Draws a monster as a model, with its lights. Answers false if there is none. */
+export const figure = (c, shape, col, t, o = {}) => CAST.creature(c, shape, col, t, o, o.dark ? null : (x, y, r, q, p) => glow(c, x, y, r, q, p));
 
 export const TW = 64, TH = 32, WH = 38, LOW = 10;
 export const iso = (x, y) => [(x - y) * 32, (x + y) * 16];
@@ -255,9 +263,18 @@ function torsoPath(c) { c.beginPath(); c.moveTo(-8, -9); c.lineTo(-9.5, -21); c.
 function torso(c, fill) { torsoPath(c); c.fillStyle = fill; c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); }
 function belt(c, g) { c.save(); torsoPath(c); c.clip(); P(c, [-10, -12.5, 10, -12.5], null, INK, 4, false); P(c, [-10, -12.5, 10, -12.5], null, '#4a382a', 2, false); c.restore(); RR(c, -2, -14.5, 4, 4, 1, g || '#c8a050', INK, 1); }
 
+/** The same hero as a model. o.yaw: where he looks; without it he is turned a little to the side of o.face. */
+function hero3D(c, cls, o) {
+  if (!people3D()) return false; const f = o.face || 1, t = o.t || 0;
+  if (o.form) { shadow(c, o.form === 'panda' ? 25 : 17); return figure(c, o.form === 'panda' ? 'panda' : 'firefox', '#fff', t, { face: f, yaw: o.yaw, moving: o.moving, atk: o.slam > 0 ? o.slam : o.atk, slam: o.slam > 0 }); }
+  const C = o.pal ? { ...HERO[cls], ...o.pal } : HERO[cls], g = o.gear || {}, W = g.weapon, wg = itemGlow(W), hg = g.hat && itemGlow(g.hat); shadow(c, 13);
+  const ok = CAST.hero(c, cls, C, o, { aL: g.armor ? lookOf(g.armor) : -1, hL: g.hat ? lookOf(g.hat) : -1, wB: W ? W.base % 2 : 0 }, { wg, ag: g.armor && itemGlow(g.armor), hg, cg: g.charm ? itemGlow(g.charm) || '' : undefined });
+  if (ok && W && W.rar >= 2) { const a = o.yaw ?? Math.PI / 4 + 0.55 * f, x = -0.32 * Math.cos(a) + 0.2 * Math.sin(a), z = 0.32 * Math.sin(a) + 0.2 * Math.cos(a), gx = (x - z) * 32, gy = (x + z) * 16 - 14; glow(c, gx, gy, W.rar === 3 ? 17 : 12, wg, 0.32 + Math.sin(t * 5) * 0.08); if (W.rar === 3) for (let i = 0; i < 3; i++) { const k = (t * 1.3 + i / 3) % 1; star(c, gx + Math.sin(i * 9 + t * 3) * 6, gy - k * 20, 2.2 * (1 - k), wg, null); } }
+  if (ok && g.hat && g.hat.rar === 3) glow(c, 0, -42, 13, hg, 0.35); return ok;
+}
 /** o: {t, face, moving, atk, form, pal: colours of a hired hand, gear: {weapon, hat, armor, charm}} */
 export function drawHero(c, cls, o) {
-  const t = o.t || 0, f = o.face || 1;
+  const t = o.t || 0, f = o.face || 1; if (hero3D(c, cls, o)) return;
   const walk = o.moving ? Math.sin(t * 14) : 0;
   const bob = o.moving ? -Math.abs(walk) * 2 : Math.sin(t * 3) * 0.8;
   if (o.form === 'panda') return panda(c, o, walk, bob);
@@ -461,6 +478,7 @@ export function kept(c, who, s, limit, paint, [LEFT, UP, WIDE, TALL] = FIGURE) {
   for (const [t, x, y, r, col, a, al] of q.lit) { c.save(); c.scale(s / q.s, s / q.s); c.transform(t.a, t.b, t.c, t.d, t.e, t.f); c.globalAlpha *= al; glow(c, x, y, r, col, a); c.restore(); }
 }
 export function drawCreature(c, shape, col, t, o = {}) {
+  if (figure(c, shape, col, t, o)) return;
   const s = (o.scale || 1) * (TOWER[shape] || 1);
   c.save(); c.scale(s * (o.face || 1), s);
   (SHAPES[shape] || SHAPES.blob)(c, col, t);
@@ -485,6 +503,7 @@ const FOLK = {
   brakka: { s: 1.08, w: 1.1, skin: '#7e523a', wear: 'tunic', top: '#7a3a2a', legs: '#2e3038', over: 'plate', col: '#8f97a6', hair: 'short', hc: '#d8d6da', scar: 1, prop: 'list' },
 };
 function drawFolk(c, id, t) {
+  if (people3D()) { shadow(c, 12 * FOLK[id].s * FOLK[id].w); if (CAST.folk(c, id, FOLK[id], t)) return; }
   const f = FOLK[id], w = f.w, b = Math.sin(t * 2.2 + id.length + f.s * 9) * 0.7, long = f.wear === 'dress' || f.wear === 'robe', dk = shade(f.top, 0.72), sw = Math.sin(t * 1.6) * 0.6;
   shadow(c, 12 * f.s * w);
   c.save(); c.scale(f.s, f.s);
@@ -575,12 +594,12 @@ export const NPC_LOOK = {
   ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ['v' + i, ['folk']])),
 };
 const BOSS_NPC = { ratqueen: 1, knollo: 1, crab: 1, kleckso: 1, king: 1 };
-export function drawNpc(c, id, t) {
+export function drawNpc(c, id, t, extra) {
   const L = NPC_LOOK[id], boss = !!BOSS_NPC[id];
   if (L[0] === 'folk') return drawFolk(c, id, t);
   if (L[0] === 'hero') { c.save(); c.scale(L[2], L[2]); drawHero(c, L[1], { t: t * 0.6, face: 1, calm: 1, pal: palOf(id) }); c.restore(); return; }
   shadow(c, 12 * L[2]);
-  drawCreature(c, L[0], L[1], boss ? t * 0.35 : t, { scale: L[2] });
+  drawCreature(c, L[0], L[1], boss ? t * 0.35 : t, { scale: L[2], extra });
 }
 
 /** A window in a slanted wall, from x0 to x1. k is the slope of that wall, so frame, bars and sill all run along with it. */
@@ -593,19 +612,44 @@ function houseWindow(c, x0, x1, k, lit) {
   P(c, quad(x0 - 3.5, x1 + 3.5, 6, 8.5), '#5a4434', INK, 1.1);
   if (lit) glow(c, xm, -1 + xm * k, x1 - x0, '#ffb040', 0.32);
 }
-const PLACE = scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow, shadow, INK, WOOD, WH, LOW });
+const PLACE = scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow, shadow, INK, WOOD, WH, LOW, model: (...a) => CAST.thing(...a) });
 export const houseFront = (c, v, lit, t) => PLACE.houseFront(c, v, lit, t);
 export const makeTiles = PLACE.makeTiles;
 /** Floats over somebody who has a story to tell. */
+/** The models have arrived: what was painted before is painted again. */
+export const forgetPictures = () => sheets.clear();
+export const drawTile = (c, im, x, y) => c.drawImage(im, x, y, im.width / (im.z || 1), im.height / (im.z || 1));
 export function drawTaleMark(c, t) { c = over(c); const y = -62 + Math.sin(t * 2.4) * 3; glow(c, 0, y, 16, '#ffd870', 0.55); star(c, 0, y, 8, '#ffe9a0', INK, 4, 0); }
 // ---------------------------------------------------------------- props
+/** The same things as models. Answers false for what is still a drawing. */
+function prop3D(c, p, t, G) {
+  const T = CAST.thing, L = (yaw, x, y, z, r, q, a) => { const [X, Y] = CAST.onThing(yaw, x, y, z); glow(c, X, Y, r, q, a); }, side = Math.PI / 2;
+  switch (p.kind) {
+    case 'lamp': { const v = G && G.event, lit = p.lit || (v && v.kind === 'vigil' && (v.on || v.lit)); shadow(c, 10); if (!T(c, 'lamp', lit ? { yaw: side } : { yaw: side, id: 'off', dye: { body: { 30: '#2c3050' } } })) return false; if (lit) L(side, 0.28, 0.9, 0, 34, '#ffb040', 0.7); else L(side, 0.28, 0.9, 0, 12, '#6a7ad0', 0.25 + Math.sin(t * 3) * 0.1); return true; }
+    case 'chest': shadow(c, 16); if (!T(c, p.open ? 'chestOpen' : 'chest')) return false; if (p.open) L(0, 0, 0.3, 0, 17, '#ffd84d', 0.35); return true;
+    case 'shrine': shadow(c, 14); if (!T(c, 'shrine', p.used ? { id: 'off', dye: { body: { 30: '#2a2c36' } } } : {})) return false; if (!p.used) { glow(c, 0, -22, 20 + Math.sin(t * 4) * 3, '#ffd84d', 0.5); for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1; star(c, Math.cos(a) * 15, -22 + Math.sin(a * 1.3) * 11, 2, '#ffe9a0', null); } } return true;
+    case 'up': if (p.gate || !T(c, 'up', { s: 0.82, dim: 0.36 })) return false; glow(c, 0, -40, 22 + Math.sin(t * 2) * 3, '#ffd9a0', 0.14); { const y = -58 + Math.sin(t * 4) * 3; P(c, [-6, y, 0, y - 6, 6, y], null, INK, 5, false); P(c, [-6, y, 0, y - 6, 6, y], null, '#ffe2b0', 2.5, false); } return true;
+    case 'tree': { const h = Math.abs(Math.floor((p.x || 0) * 7 + (p.y || 0) * 13)); shadow(c, 16); return T(c, h % 2 ? 'tree1' : 'tree2', { yaw: h * 0.9, s: 1.1 + (h % 3) * 0.07 }); }
+    case 'rock': shadow(c, 16); return T(c, 'rock2', { yaw: (p.x || 0) * 2.3 });
+    case 'lantern': { shadow(c, 18); if (!T(c, 'lantern')) return false; const n = G ? G.lights : 0; if (n) glow(c, 0, -64, 44 + n * 5 + Math.sin(t * 3) * 3, '#ffd890', 0.35 + n * 0.06); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 5.2; flame(c, x, -52 - (i % 2) * 9, 0.85, ACTS[i].light, t + i); } return true; }
+    case 'well': shadow(c, 25); if (!T(c, 'well')) return false; L(0, 0, 0.3, 0, 20 + Math.sin(t * 3) * 2, '#8a5aff', 0.28); return true;
+    case 'stall': shadow(c, 24); return T(c, 'stall', { s: 1.08 });
+    case 'board': shadow(c, 14); return T(c, 'board', { s: 1.05 });
+    case 'cart': case 'wagon': shadow(c, 22); if (!T(c, 'cart', { s: 1.12, yaw: 0.35 })) return false; if (p.goal) goalMark(c, -56, t); return true;
+    case 'brazier': shadow(c, 9); if (!T(c, 'brazier')) return false; flame(c, 0, -23, 1.3, '#ff9a3a', t + p.x); glow(c, 0, -27, 30, '#ffb060', 0.5); return true;
+    case 'camp': shadow(c, 17); if (!T(c, 'camp')) return false; if (!p.used) { flame(c, 0, -4, 2, '#ff9a3a', t); flame(c, -5, -2, 1.2, '#ffb84a', t + 1); glow(c, 0, -12, 60, '#ffa050', 0.5); } else glow(c, 0, -4, 22, '#ff7030', 0.4); return true;
+    case 'relic': { const y = Math.sin(t * 2) * 2; shadow(c, 9); glow(c, 0, -12, 22, '#ffd070', 0.5 + Math.sin(t * 4) * 0.15); c.save(); c.translate(0, y - 6); const ok = T(c, 'relic'); c.restore(); return ok; }
+    case 'cage': { shadow(c, 20); if (!T(c, 'cage', { id: 'b', parts: ['back'] })) return false; if (!p.open) { c.save(); c.translate(0, -2); c.scale(0.8, 0.8); drawNpc(c, p.who, t * 0.5); c.restore(); } return T(c, 'cage', p.open ? { id: 'o', parts: ['body'] } : { id: 'f', parts: ['body', 'door'] }); }
+  } return false;
+}
 export function drawProp(c, p, t, G) {
+  if (people3D() && prop3D(c, p, t, G)) return;
   switch (p.kind) {
     case 'lamp': { // a lantern on a post, cold until somebody comes
       const v = G && G.event, lit = p.lit || (v && v.kind === 'vigil' && (v.on || v.lit));
       shadow(c, 10); P(c, [0, 0, 0, -46], null, INK, 6, false); P(c, [0, 0, 0, -46], null, '#4a4652', 3.4, false); P(c, [0, -46, 13, -46, 13, -40], null, INK, 5, false); P(c, [0, -46, 13, -46, 13, -40], null, '#4a4652', 2.6, false);
       P(c, [8, -40, 18, -40, 20, -25, 6, -25], lit ? '#ffd080' : '#2a2c40', INK, 1.8); P(c, [6, -40, 13, -46, 20, -40], '#3a3642', INK, 1.4); if (lit) { E(c, 13, -31, 3.4, 5 + Math.sin(t * 12), '#fff2c0', null); glow(c, 13, -32, 34, '#ffb040', 0.7); } else glow(c, 13, -32, 12, '#6a7ad0', 0.25 + Math.sin(t * 3) * 0.1); break; }
-    case 'dummy': SHAPES.dummy(c, '#d8b868', t); break;
+    case 'dummy': drawCreature(c, 'dummy', '#d8b868', t); break;
     case 'chest': PLACE.thing.chest(c, p.open); break;
     case 'page': {
       const y = -22 + Math.sin(t * 3) * 3;
@@ -680,7 +724,7 @@ export function drawProp(c, p, t, G) {
       P(c, [-17, -44, 17, -44, 12, -50, -12, -50], '#3a3c48');
       break;
     case 'hen': {
-      const hop = p.run ? Math.abs(Math.sin(t * 16)) * 4 : 0, f = p.face || 1;
+      const hop = p.run ? Math.abs(Math.sin(t * 16)) * 4 : 0, f = p.face || 1; if (modelled('hen')) { shadow(c, 7); if (figure(c, 'hen', '#efe6d6', t + (p.x || 0), { face: f, moving: !!p.run, yaw: p.yaw })) break; }
       shadow(c, 7); c.save(); c.translate(0, -hop); c.scale(f, 1);
       P(c, [-2, 0, -2, -5], null, '#d8903a', 1.6, false); P(c, [2, 0, 2, -5], null, '#d8903a', 1.6, false);
       P(c, [-6, -9, -13, -16, -5, -13], '#d8c8b0'); E(c, 0, -10, 8, 6, '#efe6d6', INK, 1.4); E(c, 7, -17, 4, 4, '#efe6d6', INK, 1.4);
@@ -836,6 +880,7 @@ function lamplight(c, w, h) {
 }
 /** What the old watchmen were buried in: no two of the horde look quite the same. */
 export function wardenGear(c, seed, sx, sy, t) {
+  if (people3D()) return; // the model wears it already
   const k = Math.floor(seed * 6); c.save(); c.scale(sx, sy);
   if (k === 0) { P(c, [-9, -28, -7.5, -35.5, 0, -38, 7.5, -35.5, 9, -28, 4, -30, 3, -26, 1, -30], "#59606e"); P(c, [0, -38, 0, -31], null, "#8a93a4", 1.4, false); }
   else if (k === 1) { P(c, [-11, -31, 11, -31, 7, -33.5, 5, -42, -5, -41, -7, -33.5], "#2b2f45"); P(c, [-6.4, -35, 6.4, -35], null, "#a8842e", 2, false); }

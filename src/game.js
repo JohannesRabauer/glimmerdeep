@@ -471,7 +471,7 @@ function tickSprouts(dt) {
 function drawSprout(c, it) {
   const k = it.q.k * it.q.k * (3 - 2 * it.q.k), stiff = G.map.nature === 'rock' || G.map.nature === 'pillar'; c.save(); c.translate(it.x, it.y + 16);
   if (stiff) c.scale(0.7, 0.5 - k * 0.08); else { c.transform(1, 0, Math.sin(G.t * 1.3 + it.x) * 0.05 + Math.sin(G.t * 16) * 0.2 * k * (1 - k), 1, 0, 0); c.scale(1 + k * 0.25, 1 - k * 0.65); }
-  c.drawImage(G.tiles.sprout, -33, -S.LOW - 17); c.restore();
+  S.drawTile(c, G.tiles.sprout, -33, -S.LOW - 17); c.restore();
 }
 /** A hero who runs straight into a single tree or rock is led around it on the shorter side. */
 function roundTree(h, dx, dy, r) {
@@ -622,7 +622,7 @@ function impact(x, y, k, o = {}) {
 /** Clears hostile shots out of the air. */
 function sweep(x, y, r) { for (const s of G.shots) if (s.side === 'e' && s.life > 0 && Math.hypot(s.x - x, s.y - y) < r) { s.life = -2; burst(s.x, s.y, s.color, 3, false); } }
 function scare(x, y, r, dur) { for (const e of G.enemies) if (!e.dead && !e.boss && !e.def.prop && Math.hypot(e.x - x, e.y - y) < r + e.r) { e.fearT = Math.max(e.fearT || 0, e.elite ? dur * 0.5 : dur); if (e.state !== 'idle') e.state = 'idle'; } }
-function image(o, form, dur = 0.28) { fxp({ k: 'image', x: o.x, y: o.y, cls: P.cls, form, face: P.face, gear: P.equip, dur }); }
+function image(o, form, dur = 0.28) { fxp({ k: 'image', x: o.x, y: o.y, cls: P.cls, form, face: P.face, way: Math.atan2(P.dirx, P.diry), gear: P.equip, dur }); }
 /** Everything between two points that a skill passes through. */
 function along(x0, y0, x1, y1, w, fn) { const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1; for (const e of G.enemies) { if (e.dead) continue; const q = clamp(((e.x - x0) * dx + (e.y - y0) * dy) / l2, 0, 1); if (Math.hypot(e.x - x0 - dx * q, e.y - y0 - dy * q) < w + e.r) fn(e); } }
 // what flies out of a creature when it is hit: blood, or whatever it is made of
@@ -2225,7 +2225,8 @@ function pointTo(c, p, col = '#ffd24a') {
   c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.translate(W / 2 + x * k, H / 2 + y * k); c.rotate(a); c.translate(b, 0);
   c.beginPath(); c.moveTo(16, 0); c.lineTo(-10, -13); c.lineTo(-4, 0); c.lineTo(-10, 13); c.closePath(); c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke(); c.fill(); c.restore();
 }
-function draw(dt) {
+function draw(dt) { S.models.front = false; S.newFrame(); try { paintWorld(dt); } finally { S.models.front = true; } } // the world is seen from above, portraits and films from the front
+function paintWorld(dt) {
   if (G.eye) G.eye();
   const goal = goalProp(); for (const p of G.props) if (p.goal) p.quiet = !!goal && goal !== p; // one arrow at a time
   let c = ctx; const deep = deepOf(G.floor), m = G.map, look = G.look, solid = m.wild || m.town, tiles = look ? look.tiles() : G.tiles; // look: the painter that lights this picture, see look.js
@@ -2280,15 +2281,15 @@ function draw(dt) {
   const one = (it, c) => {
     if (it.k === 11) return drawSprout(c, it);
     if (it.k === 0) {
-      if (it.big) { const hid = heroes().some((h) => { const a = it.tx + 0.5 - h.x, b = it.ty + 0.5 - h.y; return a + b > 0 && a + b < 2.6 && Math.abs(a - b) < 1; }); it.hid = hid; c.globalAlpha = hid ? 0.5 : 1; c.drawImage(tiles.big, it.x - 33, it.y - S.WH - 1); c.globalAlpha = 1; return; }
+      if (it.big) { const hid = heroes().some((h) => { const a = it.tx + 0.5 - h.x, b = it.ty + 0.5 - h.y; return a + b > 0 && a + b < 2.6 && Math.abs(a - b) < 1; }); it.hid = hid; c.globalAlpha = hid ? 0.5 : 1; S.drawTile(c, tiles.big, it.x - 33, it.y - S.WH - 1); c.globalAlpha = 1; return; }
       if (tiles.many) { // open country: every tree stands a little off, leans its own way and has its own shade; which shade comes in patches
         const h = ((it.tx * 73856093) ^ (it.ty * 19349663)) >>> 0, a = (h % 97) / 97, b = ((h >>> 7) % 89) / 89, flip = h & 1024 ? -1 : 1;
-        if (it.low) { c.save(); c.translate(it.x + (a - 0.5) * 6, it.y + 16); c.scale(flip * (0.9 + b * 0.24), 0.86 + a * 0.34); c.drawImage(tiles.low, -33, -S.LOW - 17); c.restore(); return; }
+        if (it.low) { c.save(); c.translate(it.x + (a - 0.5) * 6, it.y + 16); c.scale(flip * (0.9 + b * 0.24), 0.86 + a * 0.34); S.drawTile(c, tiles.low, -33, -S.LOW - 17); c.restore(); return; }
         const patch = Math.sin(it.tx * 0.47 + it.ty * 0.21) + Math.sin(it.ty * 0.39 - it.tx * 0.17), v = h % 23 === 0 ? 6 : b < 0.24 ? (patch > 0 ? 4 : 5) : patch > 0.95 ? 2 : patch > 0.2 ? (a < 0.5 ? 3 : 0) : a < 0.5 ? 1 : 0, s = 0.86 + b * 0.32;
-        if (tiles.ground) c.drawImage(tiles.ground, it.x - 33, it.y - S.WH - 1); c.save(); c.translate(it.x + (a - 0.5) * 20, it.y + 16 + (b - 0.5) * 9); c.transform(flip * s, 0, (a - 0.5) * 0.12, s * (0.94 + a * 0.14), 0, 0); c.drawImage(tiles.many[v], -33, -S.WH - 17); c.restore(); return;
+        if (tiles.ground) S.drawTile(c, tiles.ground, it.x - 33, it.y - S.WH - 1); c.save(); c.translate(it.x + (a - 0.5) * 20, it.y + 16 + (b - 0.5) * 9); c.transform(flip * s, 0, (a - 0.5) * 0.12, s * (0.94 + a * 0.14), 0, 0); S.drawTile(c, tiles.many[v], -33, -S.WH - 17); c.restore(); return;
       }
-      if (it.low) c.drawImage(tiles.low, it.x - 33, it.y - S.LOW - 1);
-      else { const h = ((it.x * 31 + it.y * 17) >>> 3) % 11; c.drawImage(tiles.walls[it.torch || h > 3 ? 0 : h > 1 ? 1 : 2] || tiles.wall, it.x - 33, it.y - S.WH - 1); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x, deep?.fire); c.restore(); } }
+      if (it.low) S.drawTile(c, tiles.low, it.x - 33, it.y - S.LOW - 1);
+      else { const h = ((it.x * 31 + it.y * 17) >>> 3) % 11; S.drawTile(c, tiles.walls[it.torch || h > 3 ? 0 : h > 1 ? 1 : 2] || tiles.wall, it.x - 33, it.y - S.WH - 1); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x, deep?.fire); c.restore(); } }
       return;
     }
     if (it.k === 6) { const [px, py0] = S.iso(it.o.x, it.o.y), py = py0 - (G.waves.length ? lift(G.waves, it.o.x, it.o.y) : 0); if (crew.length) playerRing(c, it.o, px, py); as(it.o, () => drawPlayer(c, px, py)); return; }
@@ -2296,7 +2297,7 @@ function draw(dt) {
     const o = it.o, [sx, sy] = S.iso(o.x, o.y);
     c.save(); c.translate(sx, sy - (G.waves.length ? lift(G.waves, o.x, o.y) : 0));
     if (it.k === 8) { drawSpike(c, o); c.restore(); return; }
-    if (it.k === 9) { c.globalAlpha = 0.42 * (1 - o.t / o.dur); S.drawHero(c, o.cls, { t: G.t, moving: true, face: o.face, atk: 0.5, form: o.form, gear: o.gear }); c.globalAlpha = 1; c.restore(); return; }
+    if (it.k === 9) { c.globalAlpha = 0.42 * (1 - o.t / o.dur); S.drawHero(c, o.cls, { t: G.t, moving: true, face: o.face, yaw: o.way, atk: 0.5, form: o.form, gear: o.gear }); c.globalAlpha = 1; c.restore(); return; }
     if (it.k === 1) { if (S.KEEP[o.kind] && !o.goal) S.kept(c, o, 1, S.KEEP[o.kind], (c) => S.drawProp(c, o, G.t, G), S.THING); else S.drawProp(c, o, G.t, G); if (o.kind === 'npc' && taleOf(o.id)) S.drawTaleMark(c, G.t + o.x); if (o.id === 'oma' && goal === o) S.goalMark(c, -70, G.t); }
     else if (it.k === 2) drawEnemy(c, o);
     else if (it.k === 3) drawMinion(c, o);
@@ -2486,7 +2487,9 @@ function drawPlayer(c, px, py) {
   if (B('invuln') || P.dead || B('spirit')) c.globalAlpha = G.look ? 0.66 : 0.45; if (B('stealth')) c.globalAlpha = G.look ? 0.4 : 0.22;
   if (B('ghost') && !B('invuln')) c.translate(0, -20 + Math.sin(G.t * 3) * 3);
   if (P.hurtT > 0) c.translate(Math.sin(G.rt * 90) * 2, 0);
-  if (P.dead) { c.rotate(Math.PI / 2 * 0.9); c.translate(-14, 4); }
+  const solid = S.people3D(), way = solid && S.gait(P, G.rt, null, Math.atan2(P.dirx, P.diry)); // the model turns and falls by itself
+  if (P.dead && solid) { P.fell = P.fell || G.rt; } else P.fell = 0;
+  if (P.dead && !solid) { c.rotate(Math.PI / 2 * 0.9); c.translate(-14, 4); }
   if (P.chillT > 0) S.ell(c, 0, 0, 17, 8, 'rgba(155,224,255,0.2)', '#9be0ff', 2);
   if (P.poisT > 0) S.ell(c, 0, 0, 19, 9, null, '#8fe04a', 2);
   if (P.burnT > 0) { const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; S.glow(c, 0, -18, 28, '#ff7a2a', 0.5); c.globalCompositeOperation = op; }
@@ -2505,8 +2508,8 @@ function drawPlayer(c, px, py) {
     const sc = 1 + Math.sin(Math.min(1, (1 - lv) * 3) * Math.PI) * 0.28; c.scale(sc, sc);
   }
   const wh = P.whirl ? Math.cos((P.whirl.dur - P.whirl.t) * 37) : 1;
-  if (form === 'bone') S.drawCreature(c, 'skelly', '#fff', P.moving || P.atk > 0 ? G.t : G.t * 0.15, { scale: 1.9, face: P.face });
-  else S.drawHero(c, P.cls, { slam: P.slamT > 0 ? 1 - P.slamT / 0.42 : 0, combo: P.combo, t: G.t, moving: P.moving && !P.whirl, face: P.whirl ? (Math.abs(wh) < 0.25 ? 0.25 * Math.sign(wh || 1) : wh) : P.face, atk: P.atk > 0 ? 1 - P.atk : 0, form, gear: P.equip });
+  if (form === 'bone') S.drawCreature(c, 'skelly', '#fff', P.moving || P.atk > 0 ? G.t : G.t * 0.15, { scale: 1.9, face: P.face, yaw: way ? way.a : undefined, moving: P.moving, atk: P.atk > 0 ? 1 - P.atk : 0, extra: S.GIANT });
+  else S.drawHero(c, P.cls, { yaw: way ? way.a : undefined, dead: P.dead && solid ? Math.min(1, (G.rt - P.fell) / 0.8) : undefined, whirl: P.whirl ? (P.whirl.dur - P.whirl.t) * 2.6 : undefined, leap: P.leap || (P.dash && P.dash.air), hurt: P.hurtT > 0.12 ? P.hurtT * 3 : 0, slam: P.slamT > 0 ? 1 - P.slamT / 0.42 : 0, combo: P.combo, t: G.t, moving: P.moving && !P.whirl, face: P.whirl ? (Math.abs(wh) < 0.25 ? 0.25 * Math.sign(wh || 1) : wh) : P.face, atk: P.atk > 0 ? 1 - P.atk : 0, form, gear: P.equip });
   if (lv > 0) { const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, lv * 1.5) * 0.4; S.glow(c, 0, -22, 40, '#ffc850', 0.8); c.globalAlpha = 1; c.globalCompositeOperation = op; }
   c.restore();
 }
@@ -2526,13 +2529,20 @@ function corpseSprite(shape, color) {
   corpseArt.set(k, v); return v;
 }
 function drawCorpse(c, b) {
-  const a = Math.min(1, (16 - b.t) / 2); c.globalAlpha = a;
+  const a = Math.min(1, (16 - b.t) / 2);
+  if (S.modelled(b.shape) && b.shape !== 'dummy') {
+    c.globalAlpha = a; if (b.rest) S.ell(c, 0, 1, 15 * b.sc, 7 * b.sc, 'rgba(60,8,14,0.55)', null); else S.shadow(c, 10 * b.sc); const own = S.lies(b.shape); b.at ??= G.t; c.translate(0, -b.z); c.globalAlpha = a * (b.rest ? 0.86 : 1);
+    if (!b.rest || !own) { if (b.rest) c.scale(1, 0.62); c.translate(0, -11 * b.sc); c.rotate(own ? b.rot * 0.7 : b.rot); c.translate(0, 11 * b.sc); }
+    S.figure(c, b.shape, b.color, 0, { scale: b.sc, face: b.face || 1, yaw: b.yaw, dead: own ? Math.min(1, (G.t - b.at) * 1.6) : 0, grey: true, dark: true }); c.globalAlpha = 1; return;
+  } c.globalAlpha = a;
   if (b.rest) S.ell(c, 0, 1, 15 * b.sc, 7 * b.sc, 'rgba(60,8,14,0.55)', null); else S.shadow(c, 10 * b.sc);
   c.globalAlpha = a * (b.rest ? 0.72 : 1);
   c.save(); c.translate(0, -b.z); if (b.rest) c.scale(1, 0.6); // flat on the ground
   c.translate(0, -(b.rest ? 4 : 11) * b.sc); c.rotate(b.rot); c.translate(0, 11 * b.sc); c.scale(b.sc * (b.face || 1) * 0.5, b.sc * 0.5);
   c.drawImage(corpseSprite(b.shape, b.color), -96, -140); c.restore(); c.globalAlpha = 1;
 }
+/** The hero this one has its eyes on. */
+const nearest = (e) => { let b = null, q = 1e9; for (const h of heroes()) if (!h.dead) { const d = Math.hypot(h.x - e.x, h.y - e.y); if (d < q) { q = d; b = h; } } return b; };
 function drawEnemy(c, e) {
   const d = e.def, sc = e.r / 0.36, mod = e.mod && ELITE_MODS[e.mod];
   const g = S.under(c); if (e.elite) S.ell(g, 0, 0, e.r * 50, e.r * 24, 'rgba(200,40,40,0.25)', mod ? mod.col : '#ffb84d', 2);
@@ -2542,7 +2552,7 @@ function drawEnemy(c, e) {
   if (e.liftT > 0) c.translate(0, -(e.z || 0)); else if (e.zT > 0) c.translate(0, -Math.abs(Math.sin(G.t * 9 + e.x)) * 8);
   if (e.charmT > 0 && e.strings) for (let i = -1; i < 2; i++) S.poly(c, [i * 9, -18 * sc, i * 5 + Math.sin(G.t * 5) * 4, -170], null, 'rgba(230,215,255,0.65)', 1, false);
   if (d.fly) c.translate(0, -9 + Math.sin(e.t * 4) * 3);
-  if (e.state === 'wind') c.translate(e.face * 6, -3);
+  if (e.state === 'wind' && !S.modelled(d.shape)) c.translate(e.face * 6, -3);
   if (e.state === 'cwind') c.translate(Math.sin(G.rt * 70) * 2.5, 0);
   const sq = e.sq || 0; c.scale(1 + sq * 0.26, 1 - sq * 0.2);
   if (sq > 0 && e.hx != null) c.translate((e.hx - e.hy) * sq * 5, 0);
@@ -2550,13 +2560,16 @@ function drawEnemy(c, e) {
   if (e.hexT > 0) { c.save(); c.scale(1.5, 1.5); S.drawProp(c, { kind: 'hen', x: 0, y: 0, face: e.face, run: 1, t: e.t }, G.t * 1.6 + e.x, G); c.restore(); }
   else { // a pack of the same kind shares four pictures, each in another phase, and whoever looks the other way is their mirror image; whoever is one of a kind has its own
     const still = e.stunT > 0 || e.sleepT > 0, n = e.hx0 == null ? -1 : Math.abs(Math.floor(e.hx0 * 7 + e.hy0 * 13)) % 4, t = still ? 0 : n < 0 ? e.t : G.t + n * 1.7;
-    c.save(); c.scale(e.face, 1); S.kept(c, n < 0 && !still ? e : [d.shape, d.color, Math.round(sc * 9), still ? 's' : n].join(), sc * S.towerOf(d.shape), e.awake ? 26 : 60, (c) => S.drawCreature(c, d.shape, d.color, t, { scale: sc })); c.restore();
+    if (S.modelled(d.shape)) {
+      const foe = e.awake && !(e.fearT > 0) ? nearest(e) : null, q = S.gait(e, G.t, foe), since = G.t - q.hit, atk = e.state === 'wind' ? 0.45 * (1 - Math.max(0, e.st) / 0.3) : e.state === 'cwind' ? 0.28 : since < 0.4 ? 0.45 + since * 1.35 : 0, o = { scale: sc, face: e.face, yaw: q.a, moving: q.v > 0.35 && !q.push, atk: still ? 0 : atk, still };
+      S.figure(c, d.shape, d.color, still ? 0 : e.t, o); if (e.flash > 0) { const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; c.globalAlpha = e.flash * 0.75; S.figure(c, d.shape, d.color, still ? 0 : e.t, { ...o, dark: true }); c.globalAlpha = 1; c.globalCompositeOperation = op; }
+    } else { c.save(); c.scale(e.face, 1); S.kept(c, n < 0 && !still ? e : [d.shape, d.color, Math.round(sc * 9), still ? 's' : n].join(), sc * S.towerOf(d.shape), e.awake ? 26 : 60, (c) => S.drawCreature(c, d.shape, d.color, t, { scale: sc })); c.restore(); }
   }
   if (e.voodoo > 0) for (let i = 0; i < 4; i++) S.poly(c, [Math.cos(i * 1.7) * 16 * sc, -14 * sc + Math.sin(i * 1.7) * 15 * sc, Math.cos(i * 1.7) * 5 * sc, -14 * sc + Math.sin(i * 1.7) * 5 * sc], null, '#e8d8ff', 1.8, false);
   if (e.frzT > 0) { c.globalAlpha = 0.62; S.poly(c, [-13 * sc, 0, -15 * sc, -22 * sc, -6 * sc, -37 * sc, 7 * sc, -38 * sc, 15 * sc, -24 * sc, 13 * sc, 0], '#bfeaff', '#eafaff', 1.5); c.globalAlpha = 0.8; S.poly(c, [-8 * sc, -6 * sc, -4 * sc, -30 * sc], null, '#ffffff', 1.5, false); S.poly(c, [4 * sc, -10 * sc, 8 * sc, -26 * sc], null, '#ffffff', 1, false); c.globalAlpha = 1; }
   if (e.burnT > 0) { const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; S.glow(c, 0, -14 * sc, 22 * sc, '#ff7a2a', 0.5 + Math.sin(G.rt * 18) * 0.15); c.globalCompositeOperation = op; }
   if (e.poisT > 0) { c.globalAlpha = 0.25; S.ell(c, 0, -13 * sc, 12 * sc, 13 * sc, e.poisC, null); c.globalAlpha = 1; }
-  if (e.flash > 0) { c.globalAlpha = e.flash * 0.55; S.ell(c, 0, -13 * sc, 13 * sc, 14 * sc, '#ffffff', null); c.globalAlpha = 1; }
+  if (e.flash > 0 && !S.modelled(d.shape)) { c.globalAlpha = e.flash * 0.55; S.ell(c, 0, -13 * sc, 13 * sc, 14 * sc, '#ffffff', null); c.globalAlpha = 1; }
   c.restore();
   const top = -(e.boss ? 52 : 34) * sc - (d.fly ? 9 : 0);
   if (e.vulnT > 0) S.ell(S.under(c), 0, 0, e.r * 44, e.r * 21, null, '#ff9a5a', 1.6);
@@ -2592,8 +2605,8 @@ function drawMinion(c, m) {
   if (m.ally) {
     const f = m.f, down = m.downT > 0;
     c.save(); if (down) { c.translate(0, -8); c.rotate(-Math.PI / 2 * m.face); c.translate(0, 14); c.globalAlpha = 0.75; }
-    if (f.beast) { S.shadow(c, 10); if (m.atk > 0) c.translate(m.face * 5 * m.atk, 0); S.drawCreature(c, f.beast, f.tint, m.t, { scale: 0.8, face: m.face }); }
-    else { c.scale(0.94, 0.94); S.drawHero(c, f.look, { pal: S.palOf(m.ally), t: m.t, moving: !down && m.mv, face: m.face, atk: m.atk > 0 ? 1 - m.atk : 0 }); }
+    if (f.beast) { S.shadow(c, 10); if (m.atk > 0) c.translate(m.face * 5 * m.atk, 0); S.drawCreature(c, f.beast, f.tint, m.t, { scale: 0.8, face: m.face, yaw: S.gait(m, G.t).a, moving: m.mv }); }
+    else { c.scale(0.94, 0.94); S.drawHero(c, f.look, { pal: S.palOf(m.ally), t: m.t, moving: !down && m.mv, face: m.face, yaw: S.gait(m, G.t).a, atk: m.atk > 0 ? 1 - m.atk : 0 }); }
     c.restore(); c = S.over(c);
     if (down) { c.font = '700 14px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffe14d'; c.fillText('💫 ' + Math.ceil(m.downT), 0, -26); return; }
     if (m.hp < m.maxHp * 0.98) hpBar(c, -56, m.hp / m.maxHp, 26, '#7ee58a');
@@ -2610,11 +2623,12 @@ function drawMinion(c, m) {
   if (m.rise > 0) { // the ground gives it back bit by bit
     const q = clamp(1 - m.rise / m.dur, 0, 1), H0 = m.def.slam ? 74 : 40; if (m.type === 'shadow') c.globalAlpha = q * 0.6;
     S.ell(c, 0, 0, 15 * (m.def.slam ? 1.9 : 1), 7 * (m.def.slam ? 1.9 : 1), 'rgba(8,5,8,0.7)', null); c.beginPath(); c.rect(-70, -140, 140, 143); c.clip(); c.translate(Math.sin(G.rt * 55) * 1.3 * (1 - q), (1 - q) * H0);
-    if (m.type === 'shadow') S.drawHero(c, 'ninja', { t: m.t, face: m.face }); else S.drawCreature(c, BEASTLY[m.type] || 'skelly', '#fff', m.t * 0.4, { scale: m.def.slam ? 1.9 : 0.95, face: m.face }); c.globalAlpha = 1; return;
+    if (m.type === 'shadow') S.drawHero(c, 'ninja', { t: m.t, face: m.face }); else S.drawCreature(c, BEASTLY[m.type] || 'skelly', '#fff', m.t * 0.4, { scale: m.def.slam ? 1.9 : 0.95, face: m.face, yaw: S.gait(m, G.t).a, extra: BEASTLY[m.type] ? null : m.def.slam ? S.GIANT : m.horde ? S.buried(m.seed) : null }); c.globalAlpha = 1; return;
   }
   if (m.atk > 0 && m.ha != null) { const q = Math.sin(Math.min(1, m.atk) * Math.PI) * (m.def.slam ? 6 : 11); c.translate((Math.cos(m.ha) - Math.sin(m.ha)) * q, (Math.cos(m.ha) + Math.sin(m.ha)) * q * 0.5 - q * 0.5); }
-  if (m.type === 'shadow') { c.globalAlpha = 0.6; S.drawHero(c, 'ninja', { t: m.t, moving: true, face: m.face, atk: m.atk > 0 ? 1 - m.atk : 0 }); c.globalAlpha = 1; }
-  else { const other = BEASTLY[m.type], sc = m.type === 'bonegiant' ? 1.9 : (0.88 + (m.seed || 0) * 0.16) * (other ? 1.08 * (m.sc || 1) : 1); S.shadow(c, 11 * sc); if (m.rage > 0) { c.globalAlpha = Math.min(1, m.rage) * 0.7; S.ell(c, 0, 0, 13 * sc, 6 * sc, null, '#7af0c0', 1.8); S.glow(c, 0, -20 * sc, 20 * sc, '#7af0c0', 0.35); c.globalAlpha = 1; } c.save(); if (m.lp) c.translate(0, -Math.sin(Math.PI * Math.min(1, m.lp.t / m.lp.d)) * 26); c.scale(1 + m.flash * 0.15, 1 - m.flash * 0.1); const go = m.mv || m.atk > 0 || m.def.fly, gear = m.horde ? Math.floor(m.seed * 6) : -1; c.scale(m.face, 1); if (other) S.kept(c, [m.type, gear, !!go].join(), sc, go ? 26 : 60, (c) => S.drawCreature(c, other, '#fff', (G.t + gear * 1.3) * (go ? 1 : 0.3), { scale: sc })); else S.kept(c, [m.type, gear, !!go].join(), sc, go ? 26 : 60, (c) => { S.drawCreature(c, 'skelly', '#fff', (G.t + gear * 1.3) * (go ? 1 : 0.12), { scale: sc }); if (m.horde) S.wardenGear(c, m.seed, sc, sc, G.t + gear * 1.5); }); c.restore(); if (m.hp < m.maxHp * (m.horde ? 0.6 : 1)) hpBar(c, -36 * sc, m.hp / m.maxHp, 24, '#7ee58a'); }
+  const way = S.gait(m, G.t, null, m.atk > 0 && m.ha != null ? Math.atan2(Math.cos(m.ha), Math.sin(m.ha)) : null).a;
+  if (m.type === 'shadow') { c.globalAlpha = 0.6; S.drawHero(c, 'ninja', { t: m.t, moving: true, face: m.face, yaw: way, atk: m.atk > 0 ? 1 - m.atk : 0 }); c.globalAlpha = 1; }
+  else { const other = BEASTLY[m.type], sc = m.type === 'bonegiant' ? 1.9 : (0.88 + (m.seed || 0) * 0.16) * (other ? 1.08 * (m.sc || 1) : 1); S.shadow(c, 11 * sc); if (m.rage > 0) { c.globalAlpha = Math.min(1, m.rage) * 0.7; S.ell(c, 0, 0, 13 * sc, 6 * sc, null, '#7af0c0', 1.8); S.glow(c, 0, -20 * sc, 20 * sc, '#7af0c0', 0.35); c.globalAlpha = 1; } c.save(); if (m.lp) c.translate(0, -Math.sin(Math.PI * Math.min(1, m.lp.t / m.lp.d)) * 26); c.scale(1 + m.flash * 0.15, 1 - m.flash * 0.1); const go = m.mv || m.atk > 0 || m.def.fly, gear = m.horde ? Math.floor(m.seed * 6) : -1; if (S.modelled(other || 'skelly')) S.figure(c, other || 'skelly', '#fff', G.t + (m.seed || 0) * 7, { scale: sc, face: m.face, yaw: way, moving: m.mv, atk: m.atk > 0 ? 1 - Math.min(1, m.atk) : 0, extra: other ? null : m.type === 'bonegiant' ? S.GIANT : m.horde ? S.buried(m.seed) : null }); else { c.scale(m.face, 1); if (other) S.kept(c, [m.type, gear, !!go].join(), sc, go ? 26 : 60, (c) => S.drawCreature(c, other, '#fff', (G.t + gear * 1.3) * (go ? 1 : 0.3), { scale: sc })); else S.kept(c, [m.type, gear, !!go].join(), sc, go ? 26 : 60, (c) => { S.drawCreature(c, 'skelly', '#fff', (G.t + gear * 1.3) * (go ? 1 : 0.12), { scale: sc }); if (m.horde) S.wardenGear(c, m.seed, sc, sc, G.t + gear * 1.5); }); } c.restore(); if (m.hp < m.maxHp * (m.horde ? 0.6 : 1)) hpBar(c, -36 * sc, m.hp / m.maxHp, 24, '#7ee58a'); }
 }
 
 // ------------------------------------------------------------------ shop / inventory actions

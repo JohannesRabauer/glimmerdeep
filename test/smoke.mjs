@@ -252,4 +252,18 @@ ok(town.props.some((p) => p.kind === 'well') && town.props.some((p) => p.kind ==
   let end = 0; for (const [n, [from, len]] of Object.entries(CUTS)) { ok(from >= end, 'takes do not overlap: ' + n); end = from + len; } ok(fs.statSync(at('sounds/voices.mp3')).size > 1e5, 'the tape is there');
   for (const f of fs.readdirSync(at('.github/workflows'))) { const y = fs.readFileSync(at('.github/workflows/' + f), 'utf8'); if (y.includes('_site/')) ok(/cp -r .*\bsounds\b.*_site/.test(y), 'the tape is published'); }
 }
+{ // 3D models: the files are whole, small enough and published, and everybody the game knows is made of parts that exist
+  const fs = await import('node:fs'), zlib = await import('node:zlib'), at = (p) => new URL('../' + p, import.meta.url), { CAST, heroFigure } = await import('../src/cast.js'), book = {};
+  for (const n of ['people', 'beasts', 'things']) {
+    const raw = fs.readFileSync(at('models/' + n + '.bin')), b = zlib.gunzipSync(raw), l = b.readUInt32LE(0), head = JSON.parse(b.subarray(4, 4 + l).toString()); ok(raw.length < 2e6, n + ' stays small');
+    for (const [k, m] of Object.entries(head)) { ok(!book[k], 'model name is used once: ' + k); book[k] = m; for (const [p, q] of Object.entries(m.parts)) ok(q.n > 0, 'part has corners: ' + k + '.' + p); }
+  }
+  for (const [shape, k] of Object.entries(CAST)) {
+    const m = book[k.f.m]; ok(m, 'model of ' + shape); for (const p of k.f.parts) ok(m.parts[p], shape + ' is made of ' + p);
+    for (const c of Object.values(k.a || {})) for (const x of c.split('+')) ok(x === 'T' || m.clips[x], shape + ' moves: ' + x); for (const p of Object.keys({ ...k.f.dye, ...(k.d ? k.d('#aa8866') : {}) })) ok(m.parts[p], shape + ' is dyed: ' + p);
+  }
+  for (const [k, e] of [...Object.entries(ENEMIES), ...Object.entries(BOSSES), ...Object.entries(MINIONS)]) if (e.shape && e.shape !== 'pot') ok(CAST[e.shape], 'cast in 3D: ' + k + ' (' + e.shape + ')');
+  ok(fs.readFileSync(at('models/CREDITS.md'), 'utf8').includes('CC0'), 'the makers are named');
+  for (const f of fs.readdirSync(at('.github/workflows'))) { const y = fs.readFileSync(at('.github/workflows/' + f), 'utf8'); if (y.includes('_site/')) ok(/cp -r .*\bmodels\b.*_site/.test(y), 'the models are published'); }
+}
 console.log(`OK – ${checks} checks passed`);

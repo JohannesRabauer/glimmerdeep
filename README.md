@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-d9a441)](LICENSE)
 ![No dependencies](https://img.shields.io/badge/dependencies-0-4a7a5a)
 
-<a href="https://johannesrabauer.github.io/glimmerdeep/"><img src="docs/screenshots/title.jpg" width="820" alt="Title screen: seven heroes in front of the Great Lantern of Lanternbrook at night"></a>
+<a href="https://johannesrabauer.github.io/glimmerdeep/"><img src="docs/screenshots/title.jpg" width="820" alt="Title screen: seven heroes on the square of Lanternbrook at night"></a>
 
 ## [▶ Jetzt spielen / Play now](https://johannesrabauer.github.io/glimmerdeep/)
 
@@ -20,7 +20,7 @@ PC, Tablet, Handy / phone · 🇩🇪 🇬🇧 · keine Werbung, keine Käufe / 
 
 | | |
 |:---:|:---:|
-| <img src="docs/screenshots/mage.jpg" alt="The Storm Mage freezes a crowd while stars fall on it"><br>**Sturmmagierin / Storm Mage** | <img src="docs/screenshots/horde.jpg" alt="The Bonecaller with her skeletons and a bone colossus fighting ink horrors"><br>**Knochenruferin / Bonecaller** |
+| <img src="docs/screenshots/mage.jpg" alt="The Storm Mage freezes a crowd in the Spore Grotto"><br>**Sturmmagierin / Storm Mage** | <img src="docs/screenshots/horde.jpg" alt="The Bonecaller with her skeletons, a hound, a lantern ghost and a bone giant in the Shard Mines"><br>**Knochenruferin / Bonecaller** |
 | <img src="docs/screenshots/panda.jpg" alt="The Shapeshifter as a furious panda in the Blighted Fields"><br>**Gestaltwandler / Shapeshifter** | <img src="docs/screenshots/two-players.jpg" alt="Shadowrunner and Rogue fighting side by side on one screen"><br>**Zu zweit / Two players** |
 | <img src="docs/screenshots/watch.jpg" alt="The Iron Warden holds the circle of a lantern’s light among sunken bookshelves"><br>**Die Nachtwache / The Night Watch** | <img src="docs/screenshots/slips.jpg" alt="Three duty slips on a clipboard, each with a gift and a nuisance"><br>**Dienstzettel für den Abgrund / Duty slips for the Abyss** |
 | <img src="docs/screenshots/skills.jpg" alt="The skill screen with the runes of Starfall"><br>**Fähigkeiten und Runen / Skills and runes** | <img src="docs/screenshots/village.jpg" alt="The village of Lanternbrook at night"><br>**Laternenau / Lanternbrook** |
@@ -171,7 +171,7 @@ Every class learns eight skills and carries four of them. Every skill has four r
 
 ## Development
 
-Plain static files: no build step, no dependencies. The game draws all its graphics in code and synthesises its music and sound effects, so the only pictures in this repository are the screenshots above. Heroes and monsters have recorded voices: one small file with free recordings, listed in [sounds/CREDITS.md](sounds/CREDITS.md).
+Plain static files: no build step, no dependencies. Heroes, monsters and many things are 3D models from free packs, listed in [models/CREDITS.md](models/CREDITS.md); houses, walls, icons and effects are drawn in code. If the models can’t load, the game draws everything itself. Music and sound effects are synthesised. Heroes and monsters have recorded voices: one small file with free recordings, listed in [sounds/CREDITS.md](sounds/CREDITS.md).
 
 ```sh
 node tools/serve.mjs       # then open http://127.0.0.1:8765 (or pass another port)
@@ -200,6 +200,7 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 | `src/sync.js` | playing online: what the host tells the guests, and checks on everything that comes in |
 | `src/dungeon.js` | dungeon and village generation |
 | `src/sprites.js`, `src/beasts.js` | heroes, villagers and props; enemies and guardians |
+| `src/models.js`, `src/cast.js` | loads and draws the 3D models; who is made of which parts |
 | `src/scenery.js`, `src/scenes.js` | walls, floors, plants and houses; painted scenes |
 | `src/story.js`, `src/tales.js` | lore, dialogs and chronicle; cutscenes and village tales |
 | `src/bough.js` | the skill tree as a picture |
@@ -219,6 +220,7 @@ Every push to `main` runs the tests and then publishes the game to GitHub Pages 
 
 | File | Purpose |
 |---|---|
+| `tools/models/` | builds the model files from the original packs; `view.html` shows them |
 | `tools/bot.js` | plays the story by itself, with random skills and runes if you like |
 | `tools/runes.js` | tries every skill with every rune: errors, damage and pictures |
 | `tools/relictest.js` | how much each legendary item changes a fight |
@@ -236,4 +238,4 @@ To try the online part on one computer, open the game in several tabs with `?net
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The recorded voices are CC0, see [sounds/CREDITS.md](sounds/CREDITS.md).
+MIT, see [LICENSE](LICENSE). The 3D models by Kay Lousberg and Quaternius and the recorded voices are CC0, see [models/CREDITS.md](models/CREDITS.md) and [sounds/CREDITS.md](sounds/CREDITS.md).

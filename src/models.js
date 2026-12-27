@@ -1,0 +1,141 @@
+/**
+ * Figures and things as real 3D models (made by Kay Lousberg and Quaternius, CC0, see models/CREDITS.md).
+ * A small painter of its own turns a model at a given moment, seen from a given side, into a picture. The rest of the game goes on working with pictures:
+ * whoever stands behind a wall, lies in the rain or is mirrored in a puddle does so as before. Every picture is kept, so a pack of twenty rats needs it only once.
+ * Where there is no WebGL, or as long as nothing is loaded, everything returns false and the drawings of sprites.js step in.
+ */
+const TILE = 45.2548, H = Math.SQRT1_2, sets = {}; let gl = null, prog = null, U = null, broken = typeof document === 'undefined' || typeof DecompressionStream === 'undefined' || typeof fetch === 'undefined';
+export const models = { off: false, ready: false, made: 0, hits: 0, late: 0, ms: 0, front: true };
+
+const VS = `#version 300 es
+precision highp float; layout(location=0) in vec3 p; layout(location=1) in float slot; layout(location=2) in vec3 n; layout(location=3) in vec3 o; layout(location=4) in vec4 c; layout(location=5) in vec4 j; layout(location=6) in vec4 w;
+uniform vec4 B[180]; uniform vec4 D[32]; uniform float K; uniform mat4 V; uniform vec2 line; out vec4 col; out vec3 N; out float hi;
+vec3 mv(int i, vec4 q){ return vec3(dot(B[i],q), dot(B[i+1],q), dot(B[i+2],q)); }
+void main(){ vec4 q = vec4(p*K, 1.); vec3 s = vec3(0.), m = vec3(0.); vec3 d = line.x > 0. ? o : n;
+  for (int e=0;e<4;e++) if (w[e] > 0.) { int i = int(j[e])*3; s += w[e]*mv(i, q); m += w[e]*mv(i, vec4(d, 0.)); }
+  m = normalize(m); N = normalize(mat3(V)*m*vec3(line.y, 1., 1.)); gl_Position = V*vec4(s, 1.); hi = s.y;
+  if (line.x > 0.) { vec2 f = normalize(vec2((mat3(V)*m).x*line.y, (mat3(V)*m).y) + 1e-5); gl_Position.xy += f*vec2(line.x, line.x*line.y); gl_Position.z += .004; }
+  vec4 dye = D[int(slot) & 31]; float l = dot(c.rgb, vec3(.3,.59,.11)); col = vec4(mix(c.rgb, min(dye.rgb*l, vec3(1.)), dye.a), c.a); }`;
+const FS = `#version 300 es
+precision highp float; in vec4 col; in vec3 N; in float hi; uniform vec4 tint; uniform vec4 ink; uniform float ghost; uniform float world; out vec4 f;
+void main(){ if (ink.a > 0.) { f = vec4(ink.rgb, 1.)*ink.a; return; }
+  vec3 n = normalize(N); if (!gl_FrontFacing) n = -n; float l = dot(n, normalize(vec3(-.5,.74,.55))), up = n.y*.5+.5, sat = max(col.r,max(col.g,col.b)) - min(col.r,min(col.g,col.b));
+  float cold = step(1.5, tint.a); vec3 c = mix(col.rgb, vec3(dot(col.rgb, vec3(.3,.59,.11))), cold*.72); c = mix(c, c*tint.rgb, tint.a - cold*2.); float key = smoothstep(-.05, .8, l), rim = pow(1.-max(n.z, 0.), 2.5)*smoothstep(-.2, .7, n.y + n.x*.3);
+  vec3 r = c*(vec3(.50,.48,.58) + vec3(.20,.20,.23)*up + vec3(.58,.55,.46)*key); r += rim*(.10 + c*.35)*(world > 0. ? .5 : 1.);
+  float gloss = (1.-smoothstep(.05,.2,sat))*smoothstep(.25,.6,col.g); r += gloss*pow(max(dot(n, normalize(vec3(-.3,.62,.8))), 0.), 22.)*(world > 0. ? .25 : .5);
+  r *= mix(.72, 1., smoothstep(-.05, .45, hi)); { float m = max(r.r, max(r.g, r.b)), own = max(col.r, max(col.g, col.b)); if (world > 0.) r = mix(vec3(dot(r, vec3(.3,.59,.11))), r, .9); r *= mix(1., (.2 + m*.72)/max(m, .02), max(0., world)*smoothstep(.1, .17, own)); } // in the world everything darker than this counts as an ink line, see look.js
+  if (world < 0.) { r = mix(vec3(dot(r, vec3(.3,.59,.11))), r, .82); float m = max(r.r, max(r.g, r.b)); r *= (.13 + m*-world)/max(m, .02); } // things: as dark as the drawn ones, the lamps of the world do the rest
+  r = mix(r, col.rgb, col.a*(1. - cold)); float a = mix(1., ghost, 1.-col.a); f = vec4(r*a, a); }`;
+
+function start() {
+  if (gl || broken) return !!gl;
+  try {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true, powerPreference: 'high-performance' }); if (!gl) throw 0;
+    const sh = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) { console.error('model shader: ' + gl.getShaderInfoLog(q)); throw 0; } return q; };
+    prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error('model shader: ' + gl.getProgramInfoLog(prog)); throw 0; }
+    U = Object.fromEntries(['B', 'D', 'K', 'V', 'line', 'tint', 'ink', 'ghost', 'world'].map((n) => [n, gl.getUniformLocation(prog, n)])); gl.useProgram(prog); gl.enable(gl.DEPTH_TEST);
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); models.ready = false; }); cv.addEventListener('webglcontextrestored', () => { gl = null; for (const s of Object.values(sets)) s.buf = null; forget(); if (start()) models.ready = true; });
+  } catch { gl = null; broken = true; } return !!gl;
+}
+/** Fetches the models. Until they are here the game simply goes on with its drawings. */
+export async function loadModels(base = '') {
+  if (broken || models.ready || !start()) return false;
+  try {
+    await Promise.all(['people', 'beasts', 'things'].map(async (n) => {
+      const r = await fetch(base + 'models/' + n + '.bin'); if (!r.ok) throw new Error(n); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), l = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))), at = 4 + l;
+      const S = { bin: b, at, buf: null }; sets[n] = S; for (const [k, m] of Object.entries(head)) { m.S = S; for (const c of Object.values(m.clips)) c.m = new Int16Array(b, at + c.at, c.n * m.bones * 12); book[k] = m; }
+    }));
+    models.ready = true;
+  } catch (e) { models.ready = false; console.warn('models: ' + e.message); } return models.ready;
+}
+const book = {}; export const modelOf = (name) => book[name];
+export const has = (name) => models.ready && !models.off && !!book[name];
+
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const pal = new Float32Array(180 * 4), dyes = new Float32Array(32 * 4), ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+/** Bones of model m at a point (0..1) of a clip. 'slice+run': the arms do the one while the legs do the other. */
+const both = new Float32Array(64 * 12);
+function bones(m, clip, at) {
+  const two = clip.indexOf('+'); if (two > 0) {
+    const [a, b] = Array.isArray(at) ? at : [at, at]; bones(m, clip.slice(0, two), a); both.set(pal.subarray(0, m.bones * 12)); bones(m, clip.slice(two + 1), b); m.legs ||= m.names.map((n) => (/leg|foot|toes|root/.test(n) ? 1 : n === 'hips' ? 2 : 0)); const h = m.legs.indexOf(2) * 12, lift = pal[h + 7] - both[h + 7];
+    for (let i = 0; i < m.bones; i++) if (m.legs[i] !== 1) { const o = i * 12; for (let e = 0; e < 12; e++) pal[o + e] = both[o + e]; pal[o + 7] += lift; } return;
+  }
+  const c = m.clips[clip]; if (!c) { for (let b = 0; b < Math.max(1, m.bones); b++) pal.set(ID, b * 12); return; }
+  const f = c.loop ? (((at % 1) + 1) % 1) * c.n : Math.max(0, Math.min(1, at)) * (c.n - 1), i = Math.floor(f) % c.n, k = c.loop ? (i + 1) % c.n : Math.min(c.n - 1, i + 1), t = f - Math.floor(f), L = m.bones * 12, a = i * L, b = k * L, q = m.q; for (let e = 0; e < L; e++) pal[e] = (c.m[a + e] * (1 - t) + c.m[b + e] * t) * q;
+}
+/** How wide and high the figure is right now, in tiles: from a ball around what hangs on every bone. */
+function extent(m, parts, vx, vy) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const n of parts) { const p = m.parts[n]; if (!p) continue; p.balls ||= balls(m, p); for (const [b, x, y, z, r] of p.balls) { const o = b * 12, X = pal[o] * x + pal[o + 1] * y + pal[o + 2] * z + pal[o + 3], Y = pal[o + 4] * x + pal[o + 5] * y + pal[o + 6] * z + pal[o + 7], Z = pal[o + 8] * x + pal[o + 9] * y + pal[o + 10] * z + pal[o + 11], u = vx[0] * X + vx[2] * Z, v = vy[0] * X + vy[1] * Y + vy[2] * Z; x0 = Math.min(x0, u - r); x1 = Math.max(x1, u + r); y0 = Math.min(y0, v - r); y1 = Math.max(y1, v + r); } }
+  return [x0, x1, y0, y1];
+}
+function balls(m, p) {
+  const by = {}, dv = new DataView(m.S.bin, m.S.at + p.at, p.n * 28); for (let i = 0; i < p.n; i++) { const o = i * 28, q = [0, 2, 4].map((e) => dv.getInt16(o + e, true) * p.k); for (let e = 0; e < 4; e++) if (dv.getUint8(o + 24 + e) > 40) (by[dv.getUint8(o + 20 + e)] ||= []).push(q); }
+  return Object.entries(by).map(([b, l]) => { const lo = [0, 1, 2].map((e) => Math.min(...l.map((q) => q[e]))), hi = [0, 1, 2].map((e) => Math.max(...l.map((q) => q[e]))), c = lo.map((v, e) => (v + hi[e]) / 2); return [+b, ...c, Math.max(...l.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2])))]; });
+}
+function bind(S) {
+  if (S.buf) { gl.bindBuffer(gl.ARRAY_BUFFER, S.buf); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, S.idx); return; }
+  const d = new Uint8Array(S.bin, S.at); S.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, S.buf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); S.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, S.idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d, gl.STATIC_DRAW);
+}
+/** Paints the model into the corner of the hidden canvas. Returns [w, h, x, y]: size of the picture and where the feet are in it, in picture points. */
+function paint(fig, clip, at, yaw, size, k, front) {
+  const m = book[fig.m], el = front ? 0.2 : Math.PI / 6, cy = Math.cos(yaw), sy = Math.sin(yaw), se = Math.sin(el), ce = Math.cos(el);
+  // right, up and towards the viewer, already turned with the figure
+  const turn = (x, y, z) => [x * cy - z * sy, y, x * sy + z * cy], vx = turn(H, 0, -H), vy = turn(-H * se, ce, -H * se), vz = turn(H * ce, se, H * ce), st = fig.stretch || [1, 1, 1];
+  bones(m, clip, at); const [x0, x1, y0, y1] = extent(m, fig.parts, vx, vy), z = TILE * size * k, sx = st[0], pad = 2.5; let w = Math.ceil((x1 - x0) * z * sx + pad * 2), h = Math.ceil((y1 - y0) * z * st[1] + pad * 2); if (!(w > 0 && h > 0)) return null;
+  const cv = gl.canvas; if (w > 2048 || h > 2048) return null; if (w > cv.width || h > cv.height) { cv.width = Math.max(cv.width, Math.ceil(w / 256) * 256); cv.height = Math.max(cv.height, Math.ceil(h / 256) * 256); }
+  gl.viewport(0, cv.height - h, w, h); gl.scissor(0, cv.height - h, w, h); gl.enable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const X = (2 * z * sx) / w, Y = (2 * z * st[1]) / h, ox = (2 * (pad - x0 * z * sx)) / w - 1, oy = (2 * (pad - y0 * z * st[1])) / h - 1, Z = -0.12;
+  gl.uniformMatrix4fv(U.V, false, [vx[0] * X, vy[0] * Y, vz[0] * Z, 0, vx[1] * X, vy[1] * Y, vz[1] * Z, 0, vx[2] * X, vy[2] * Y, vz[2] * Z, 0, ox, oy, 0, 1]);
+  bind(m.S); gl.uniform4fv(U.B, pal.subarray(0, Math.max(1, m.bones) * 12)); const T = fig.tint ? [...hex(fig.tint), (fig.tintA ?? 1) + (fig.cold ? 2 : 0)] : [1, 1, 1, 0]; gl.uniform4f(U.tint, ...T); gl.uniform1f(U.ghost, fig.ghost ?? 1); gl.uniform1f(U.world, front ? 0 : fig.dim ? -fig.dim : 1);
+  const go = (ln) => { for (const n of fig.parts) { const p = m.parts[n]; if (!p) continue; dyes.fill(0); const d = fig.dye && (fig.dye[n] || fig.dye['*']); if (d) for (const s in d) { const q = hex(d[s]), r = Math.max(0.08, p.f[s] || 0.5), o = (s & 31) * 4; dyes[o] = q[0] / r; dyes[o + 1] = q[1] / r; dyes[o + 2] = q[2] / r; dyes[o + 3] = 1; } gl.uniform4fv(U.D, dyes); gl.uniform1f(U.K, p.k * 32767);
+    const a = p.at, A = (i, c, t, nrm, o) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, c, t, nrm, 28, a + o); }; A(0, 3, gl.SHORT, true, 0); A(1, 1, gl.UNSIGNED_BYTE, false, 6); A(2, 3, gl.BYTE, true, 8); A(3, 3, gl.BYTE, true, 12); A(4, 4, gl.UNSIGNED_BYTE, true, 16); A(5, 4, gl.UNSIGNED_BYTE, false, 20); A(6, 4, gl.UNSIGNED_BYTE, true, 24); gl.drawElements(gl.TRIANGLES, p.len, gl.UNSIGNED_SHORT, p.idx); } };
+  gl.uniform4f(U.ink, 0, 0, 0, 0); gl.uniform2f(U.line, 0, 1); go();
+  const lw = (fig.line ?? 1) * 0.9 * k; if (lw > 0.2) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform4f(U.ink, 0.06, 0.045, 0.075, fig.ghost ?? 1); gl.uniform2f(U.line, (2 * lw) / w, w / h); go(); gl.disable(gl.CULL_FACE); }
+  return [w, h, pad - x0 * z * sx, h - (pad - y0 * z * st[1])];
+}
+/** The pictures lie side by side on a few large sheets: those stay on the graphics card, while the browser keeps small canvases in main memory and has to wait for every copy. */
+const PAGE = 2048, PAGES = typeof navigator !== 'undefined' && /Android|iPhone|iPad|Mobile/.test(navigator.userAgent) ? 4 : 7, cells = new Map(), latest = new Map(), pages = []; let page = -1, px = 0, py = 0, ph = 0;
+function place(w, h) {
+  if (page >= 0 && px + w > PAGE) { px = 0; py += ph + 1; ph = 0; }
+  if (page < 0 || py + h > PAGE) { // the next sheet; if there are enough of them, the oldest one is wiped
+    page = (page + 1) % PAGES; let p = pages[page]; if (!p) { p = pages[page] = { c: document.createElement('canvas').getContext('2d'), keys: [] }; p.c.canvas.width = p.c.canvas.height = PAGE; } else { p.c.clearRect(0, 0, PAGE, PAGE); for (const k of p.keys) cells.delete(k); for (const [k, q] of latest) if (q.p === p) latest.delete(k); p.keys = []; } px = py = ph = 0;
+  }
+  const x = px; px += w + 1; ph = Math.max(ph, h); return [pages[page], x, py];
+}
+const forget = () => { cells.clear(); latest.clear(); for (const p of pages) { p.c.clearRect(0, 0, PAGE, PAGE); p.keys = []; } px = py = ph = 0; };
+/** How long new pictures may take within one frame, in milliseconds. After that everybody keeps the last one for a moment; nobody sees that in a crowd. */
+const BUDGET = 4; let spent = 0; export const newFrame = () => { spent = 0; };
+/**
+ * Draws a figure with its feet at the origin of c. fig: {id, m: model, parts, dye: {part: {field: '#colour'}}, tint, ghost, stretch}; at: 0..1 within the clip; yaw: where it looks; size: how large.
+ * steps: into how many pictures the clip is divided.
+ */
+export function show(c, fig, clip, at, yaw = 0.8, size = 1, steps = 0) {
+  if (!has(fig.m)) return false; const m = book[fig.m], mix = clip.split('+'), cl = m.clips[mix[0]], c2 = mix[1] && m.clips[mix[1]], front = models.front, [ta, tb] = Array.isArray(at) ? at : [at, 0], t = c.getTransform(), kk = Math.hypot(t.b, t.d) || Math.hypot(t.a, t.c), k = Math.max(0.5, Math.min(6, Math.round(kk * 4) / 4)), n = cl ? steps || cl.n : 1, st = !cl ? 0 : cl.loop ? Math.floor((((ta % 1) + 1) % 1) * n) : Math.round(Math.max(0, Math.min(1, ta)) * (n - 1)), s2 = c2 ? Math.floor((((tb % 1) + 1) % 1) * c2.n) : 0;
+  const D = 24, dir = ((Math.round((yaw / (Math.PI * 2)) * D) % D) + D) % D, who = fig.id + '|' + k + '|' + size.toFixed(2) + (front ? 'f' : ''), key = who + '|' + clip + st + (c2 ? '/' + s2 : '') + '|' + dir; let q = cells.get(key);
+  if (q) models.hits++; else if (!front && spent > BUDGET && (q = latest.get(who))) models.late++;
+  else {
+    const t0 = performance.now(), a1 = cl ? (cl.loop ? st / n : st / Math.max(1, n - 1)) : 0, r = paint(fig, clip, c2 ? [a1, s2 / c2.n] : a1, (dir / D) * Math.PI * 2, size, k, front); if (!r) return false; models.made++;
+    const [w, h] = r, [p, x, y] = place(w, h); p.c.drawImage(gl.canvas, 0, 0, w, h, x, y, w, h); p.keys.push(key); q = { p, x, y, r }; cells.set(key, q); const d = performance.now() - t0; spent += d; models.ms += d;
+  }
+  latest.set(who, q); const [w, h, x, y] = q.r; c.drawImage(q.p.c.canvas, q.x, q.y, w, h, -x / k, -y / k, w / k, h / k); return true;
+}
+/** Where a point fixed to a bone is right now, in the same measure as show() draws: for lights and trails. */
+export function spot(fig, clip, at, yaw, size, bone, x, y, z) {
+  const m = book[fig.m]; bones(m, clip, at); const o = bone * 12, X = pal[o] * x + pal[o + 1] * y + pal[o + 2] * z + pal[o + 3], Y = pal[o + 4] * x + pal[o + 5] * y + pal[o + 6] * z + pal[o + 7], Z = pal[o + 8] * x + pal[o + 9] * y + pal[o + 10] * z + pal[o + 11], el = models.front ? 0.2 : Math.PI / 6, cy = Math.cos(yaw), sy = Math.sin(yaw), wx = X * cy + Z * sy, wz = -X * sy + Z * cy, k = TILE * size;
+  return [(wx - wz) * H * k, ((wx + wz) * H * Math.sin(el) - Y * Math.cos(el)) * k];
+}
+/** What a body does, read from what it did since the last picture: turns towards where it walks (or to a target, when it stands), and swings when its game says so. */
+const gaits = new WeakMap();
+export function gait(o, now, target, want) {
+  let g = gaits.get(o); if (!g) { g = { x: o.x, y: o.y, t: now, a: o.face < 0 ? -Math.PI / 2 : Math.PI / 2, v: 0, cd: 0, hit: -9 }; if (target) g.a = Math.atan2(target.x - o.x, target.y - o.y); gaits.set(o, g); }
+  const dt = now - g.t; if (dt > 0) {
+    const dx = o.x - g.x, dy = o.y - g.y, d = Math.hypot(dx, dy); g.v += ((d > 2 ? 0 : d / dt) - g.v) * Math.min(1, dt * 12); g.x = o.x; g.y = o.y; g.t = now;
+    const pushed = Math.abs(o.kx || 0) + Math.abs(o.ky || 0) > 1.5, to = want != null ? want : pushed ? null : g.v > 0.5 && d > 1e-5 && d < 2 ? Math.atan2(dx, dy) : target ? Math.atan2(target.x - o.x, target.y - o.y) : null;
+    if (to != null) { let q = (to - g.a) % (Math.PI * 2); if (q > Math.PI) q -= Math.PI * 2; if (q < -Math.PI) q += Math.PI * 2; g.a += q * Math.min(1, dt * 14); }
+    if (o.cd > g.cd + 0.4) g.hit = now; g.cd = o.cd || 0; g.push = pushed;
+  } return g;
+}
+/** Which way somebody looks on the ground: from a direction in the world (tiles). */
+export const heading = (dx, dy) => Math.atan2(dx, dy);
+export const stats = () => ({ cells: cells.size, sheets: pages.length, ...models });

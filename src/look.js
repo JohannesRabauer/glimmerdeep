@@ -156,8 +156,8 @@ const painter = {
   },
   /** Where a thing is, and how far down the picture its feet are. */
   box(it) {
-    let x, y, w = 60, h = 90; if (it.o && !it.o.gate && /^(stairs|up|page|herb)$/.test(it.o.kind)) return null;
-    if (it.k === 0 || it.k === 11) { x = it.x; y = it.y + 16; w = it.k ? 40 : 66; h = it.k ? 30 : 70; } else { const o = it.o; [x, y] = S.iso(o.x, o.y); if (o.gate === 'door') { w = 150; h = 130; y += 22; } else if (o.gate || o.kind === 'way') { w = 120; h = 100; y += 16; } else if (o.kind === 'house') { w = 170; h = 190; y += 14; } else if (it.k === 2) { w = Math.max(84, o.r * 270); h = Math.max(90, o.r * 260); } }
+    let x, y, w = 60, h = 90; if (it.o && !it.o.gate && /^(stairs|page|herb)$/.test(it.o.kind)) return null;
+    if (it.k === 0 || it.k === 11) { x = it.x; y = it.y + 16; w = it.k ? 40 : 66; h = it.k ? 30 : 70; } else { const o = it.o; [x, y] = S.iso(o.x, o.y); if (o.gate === 'door') { w = 150; h = 130; y += 22; } else if (o.gate || o.kind === 'way') { w = 120; h = 100; y += 16; } else if (o.kind === 'house') { w = 170; h = 190; y += 14; } else if (it.k === 2) { w = Math.max(84, o.r * 270); h = Math.max(100, o.r * 260); } else if (it.k === 3) { const big = o.type === 'bonegiant' || (o.sc || 1) > 1.3; w = big ? 170 : 84; h = big ? 190 : 100; } }
     return { x, y, w, h, flat: it.k === 4 || it.k === 5 || it.k === 7 || it.k === 10, fixed: it.k === 0 || it.k === 11 || (it.o && it.o.kind === 'house') };
   },
   render(lights, heroes) {

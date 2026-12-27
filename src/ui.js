@@ -732,7 +732,7 @@ export function initUI(api) {
     if (panel === 'board') $('modal').querySelectorAll('canvas[data-mob]').forEach((cv) => drawMugshot(cv, ENEMIES[cv.dataset.mob], animT));
     if (panel === 'join') $('modal').querySelectorAll('canvas[data-hero]').forEach((cv) => drawPortrait(cv, 'hero', cv.dataset.hero, animT, null));
     const P = A.getP(), dt = Math.min(0.2, (performance.now() - lastA) / 1000); lastA = performance.now(); sceneT += dt;
-    if (!$('title').hidden) { const bg = $('title').querySelector('.bg'); if (bg) paintScene(bg, 'title', animT * 0.8, { lights: Number(bg.dataset.lights), gfx: gfx() }); }
+    if (!$('title').hidden) { const bg = $('title').querySelector('.bg'), nav = $('title').querySelector('.tmenu'); if (bg) paintScene(bg, 'title', animT * 0.8, { lights: Number(bg.dataset.lights), menu: nav ? nav.offsetTop : 1e9, gfx: gfx() }); }
     if (dlg && P) drawPortrait($('dlgFace'), $('dialog').dataset.who, P.cls, animT, P.equip);
     if (st && P) { const p = st.pages[st.i]; if (typed < L(p).length) { typed += dt * 48; typeOn(); } tickFilm(dt); }
   }, 50);

@@ -1,6 +1,6 @@
 // Glimmerdeep – the places: walls, floors, plants, houses. Like the creatures, all of it is painted, none of it is a picture file.
 // The palette says what a place is built of (pal.kind); open country passes what grows there instead.
-export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow, shadow, INK, WOOD, WH, LOW }) {
+export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow, shadow, INK, WOOD, WH, LOW, model = () => false }) {
   const TAU = Math.PI * 2;
   const cv = (w, h) => { const k = document.createElement('canvas'); k.width = w; k.height = h; return k; };
   const line = (c, pts, col, w = 1) => P(c, pts, null, col, w, false);
@@ -13,7 +13,14 @@ export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow,
 
   // ---------------------------------------------------------------- what grows and lies about
   const SPOT = '#e8c8f0';
-  function plant(c, kind, s, free) {
+  const GROWS = { dead: ['dead1', 'dead2'], tree: ['tree1', 'tree2'], shroom: ['mush'], rock: ['rock1', 'rock2'], pillar: ['pillar', 'stump'], pine: ['pine1', 'pine2', 'pine3'] };
+  /** The same as a model. which: the how-manieth on its tile. */
+  function grown(c, kind, s, free, which) {
+    const l = GROWS[kind], small = s < 0.55; if (!l) return false; if (!free) E(c, 0, 1, 15 * s, 7 * s, 'rgba(0,0,0,0.3)', null);
+    const m = kind === 'tree' && s < 0.75 ? 'bush' : kind === 'pillar' && small ? 'rock2' : kind === 'rock' || kind === 'pillar' ? l[s === 1 ? which % 2 : 1] : kind === 'pine' ? l[s < 0.6 ? 2 : which % 2] : l[which % l.length]; if (!model(c, m, { s: m === 'bush' ? s * 1.25 : s * (small ? 1 : 0.98), yaw: which * 2.1 + s * 5, iso: 1 })) return false; if (kind === 'shroom') glow(c, 0, -28 * s, 20 * s, '#c070e0', 0.3); return true;
+  }
+  function plant(c, kind, s, free, which = 0) {
+    if (grown(c, kind, s, free, which)) return;
     if (!free) E(c, 0, 1, 15 * s, 7 * s, 'rgba(0,0,0,0.3)', null); c.save(); c.scale(s, s); const lw = Math.min(2, 1.1 / s + 0.4);
     const leaf = (pts, col) => { for (const [x, y, r] of pts) E(c, x, y, r, r * 0.8, col, INK, lw * 1.9); for (const [x, y, r] of pts) E(c, x, y, r - 0.4, r * 0.8 - 0.4, col, null); };
     const tuft = (x, y, r, col) => { c.beginPath(); c.arc(x, y, r, 3.5, 5.5); c.strokeStyle = col; c.lineWidth = 1.3; c.stroke(); };
@@ -148,12 +155,13 @@ export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow,
     if (nature) {
       const g1 = grim(pal.f1, 0.85, 0.82), g2 = grim(pal.f2, 0.85, 0.82), ground = shade(g1, 0.8);
       // at: [x, y, size] of everything that stands on the tile, from back to front; one small thing gets no ground of its own, because you can walk over it
-      const nat = (h, at, bare) => { const k = cv(66, 34 + h), c = k.getContext('2d'); if (!bare && !free) P(c, [33, h, 66, h + 17, 33, h + 34, 0, h + 17], ground, ground, 1); c.translate(33, h + 17); for (const [x, y, s] of at) { c.save(); c.translate(x, y); plant(c, nature, s, free); c.restore(); } return k; };
-      const tint = (k, col) => { const q = cv(k.width, k.height), c = q.getContext('2d'); c.drawImage(k, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = col; c.fillRect(0, 0, k.width, nature === 'tree' ? WH - 4 : k.height); return q; };
+      const Z = 3, big = (w, h) => { const k = cv(w * Z, h * Z); k.z = Z; k.getContext('2d').scale(Z, Z); return k; }; let nth = 0;
+      const nat = (h, at, bare) => { const k = big(66, 34 + h), c = k.getContext('2d'); if (!bare && !free) P(c, [33, h, 66, h + 17, 33, h + 34, 0, h + 17], ground, ground, 1); c.translate(33, h + 17); for (const [x, y, s] of at) { c.save(); c.translate(x, y); plant(c, nature, s, free, nth++); c.restore(); } return k; };
+      const tint = (k, col) => { const q = cv(k.width, k.height), c = q.getContext('2d'); q.z = k.z; c.drawImage(k, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = col; c.fillRect(0, 0, k.width, nature === 'tree' ? (WH - 4) * k.z : k.height); return q; };
       // nobody planted these: the same thing in several shapes and shades. The last one is the odd one out and stays rare
-      const lone = (kind, list) => { const k = cv(66, 34 + WH), c = k.getContext('2d'); c.translate(33, WH + 17); for (const [x, y, s] of list) { c.save(); c.translate(x, y); plant(c, kind, s, true); c.restore(); } return k; }, one = lone(nature, [[0, 0, 1]]);
+      const lone = (kind, list) => { const k = big(66, 34 + WH), c = k.getContext('2d'); c.translate(33, WH + 17); for (const [x, y, s] of list) { c.save(); c.translate(x, y); plant(c, kind, s, true, nth++); c.restore(); } return k; }, one = lone(nature, [[0, 0, 1]]), two = lone(nature, [[0, 0, 1]]);
       const pair = lone(nature, nature === 'tree' ? [[-13, -3, 0.62], [13, -1, 0.7], [0, 5, 0.86]] : [[-11, -5, 0.6], [12, -2, 0.72], [-3, 5, 0.84]]), hue = { tree: ['rgba(20,40,60,0.26)', 'rgba(186,108,30,0.3)', 'rgba(150,170,60,0.22)'], shroom: ['rgba(30,50,130,0.34)', 'rgba(220,70,60,0.3)', 'rgba(60,170,150,0.26)'], rock: ['rgba(30,30,70,0.26)', 'rgba(150,100,70,0.22)', 'rgba(200,210,230,0.14)'], pillar: ['rgba(20,40,50,0.3)', 'rgba(70,120,80,0.24)', 'rgba(210,215,230,0.14)'], pine: ['rgba(20,30,60,0.26)', 'rgba(90,110,70,0.2)', 'rgba(235,245,255,0.2)'] }[nature];
-      const many = [one, tint(one, hue[0]), tint(one, hue[1]), tint(one, hue[2]), pair, tint(pair, hue[0]), nature === 'tree' || nature === 'pine' ? lone('dead', [[0, 0, 1]]) : lone(nature, [[-14, 2, 0.5], [4, -4, 0.66], [13, 5, 0.42]])], ground2 = free ? null : nat(WH, []);
+      const many = [one, tint(two, hue[0]), tint(one, hue[1]), tint(two, hue[2]), pair, tint(pair, hue[0]), nature === 'tree' || nature === 'pine' ? lone('dead', [[0, 0, 1]]) : lone(nature, [[-14, 2, 0.5], [4, -4, 0.66], [13, 5, 0.42]])], ground2 = free ? null : nat(WH, []);
       const skirt = [[-17, 1, 0.34], [17, 1, 0.32]], front = [[-8, 8, 0.36], [9, 9, 0.3]], wall = nat(WH, [[0, 0, 1]]);
       return { floor: softFloor(nature, g1, g2), wall, many, ground: ground2, walls: [wall], big: nat(WH, [...skirt, [0, 0, 1], ...front]), low: nat(LOW, [[1, -6, 0.42], [-16, 0, 0.44], [16, 0, 0.4], [-7, 6, 0.46], [9, 7, 0.38]]), sprout: nat(LOW, [[0, 0, 0.5]], true) };
     }

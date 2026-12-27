@@ -59,8 +59,8 @@ const SCENES = {
     row(c, w, gy, s, (i) => i % 5 < Math.max(1, o.lights), t);
     glow(c, w / 2, gy - 60 * s, 190 * s, '#ff9a40', 0.14 + 0.03 * Math.sin(t * 1.7));
     lantern(c, w / 2, gy + 16 * s, s * 1.2, Math.max(1, o.lights), t);
-    const n = CLASS_ORDER.length, sp = Math.min(62 * s, (w - 30) / n);
-    CLASS_ORDER.forEach((cls, i) => { const k = i - (n - 1) / 2, near = 1 - Math.abs(k) / n; hero(c, w / 2 + k * sp, gy + (28 + near * 26) * s, s * 1.0, { cls }, t + i * 1.7, k > 0 ? -1 : 1); });
+    const n = CLASS_ORDER.length, sp = Math.min(62 * s, (w - 30) / n), aside = o.menu < gy + 40 * s && w > 1000 ? 175 : 0; // on a low screen they make way for the menu
+    CLASS_ORDER.forEach((cls, i) => { const k = i - (n - 1) / 2, near = 1 - Math.abs(k) / n; hero(c, w / 2 + (aside ? (i < 3 ? -aside - (2.8 - i) * sp - 30 : aside + (i - 3) * sp + 34) : k * sp), gy + (28 + near * 26) * s, s * 1.0, { cls }, t + i * 1.7, k > 0 ? -1 : 1); });
     embers(c, w, h, t, 30);
   },
   village(c, w, h, t) {

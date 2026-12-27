@@ -23,7 +23,7 @@ jobs:
           node-version: 22
       - name: Check syntax of all scripts
         run: |
-          for f in src/*.js tools/*.js tools/*.mjs test/*.mjs; do
+          for f in src/*.js tools/*.js tools/*.mjs tools/models/*.mjs test/*.mjs; do
             node --check "$f"
           done
       - name: Run smoke tests (texts, data, dungeon generation)
@@ -49,7 +49,7 @@ jobs:
       - name: Collect the game files
         run: |
           mkdir _site
-          cp -r index.html privacy.html legal.js style.css src sounds tools _site/
+          cp -r index.html privacy.html legal.js style.css src sounds models tools _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
