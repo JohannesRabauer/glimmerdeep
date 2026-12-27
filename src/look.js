@@ -51,7 +51,7 @@ const LEVELS = {
   high: { OCT: 4, MARCH: 30, SUNSTEPS: 9, SH1: 13, SH2: 8, MIRROR: 40, AIR: 6, lights: 14, shadows: 5, drops: 1 },
   lite: { OCT: 3, MARCH: 20, SUNSTEPS: 7, SH1: 9, SH2: 6, MIRROR: 0, AIR: 4, lights: 9, shadows: 3, drops: 0.5 },
 };
-const NAMES = ['GEO-1', 'LIT', 'MASK', 'BLUR', 'REF', 'VOL', 'DOWN', 'FIN', 'SKY', 'RING'], layers = ['marks', 'stand', 'glow', 'base'];
+const NAMES = ['GEO-1', 'LIT', 'MASK', 'BLUR', 'REF', 'VOL', 'DOWN', 'FIN', 'SKY', 'RING'], layers = ['marks', 'stand', 'glow', 'base'], more = ['figs', 'feet'], half = /base|feet/; // more: only needed while the picture is put together
 let gl, cv, main, cutting = null, prog = null, kits = {}, built = '', aim = '', wait = null, tex = {}, fb = {}, size = '', scale = 1, T, bolt = 0, nextBolt = 6, dtNow = 0.016, broken = 0;
 /** Where light stops getting brighter: [ground from, how hard, figures from, how hard]; what lies over figures: [effects on them, effects as a whole, haze and bloom on them]. */
 const TUNE = { knee: [0.2, 3.4, 0.12, 3.8], glow: [0.18, 0.7, 0.15] };
@@ -63,6 +63,7 @@ function open() {
   gl.getExtension('OES_texture_float_linear'); gl.bindVertexArray(gl.createVertexArray());
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shut(); if (++broken < 4) setTimeout(open, 1500); else G.noGl = true; });
   for (const l of layers) { L2[l] ||= document.createElement('canvas').getContext('2d'); tex[l] = mk(l === 'base' ? gl.NEAREST : gl.LINEAR); }
+  for (const l of more) L2[l] ||= document.createElement('canvas').getContext('2d');
   { const n = new Uint8Array(65536); let s = 4711; for (let i = 0; i < 65536; i++) { s = (Math.imul(s, 1103515245) + 12345) >>> 0; n[i] = (s >>> 16) & 255; } tex.noise = mk(gl.LINEAR, gl.REPEAT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, n); }
   tex.map = mk(gl.LINEAR); tex.hgt = mk(gl.LINEAR); if (!hc) { hc = document.createElement('canvas'); hc.width = hc.height = HS; hx = hc.getContext('2d'); }
 }
@@ -89,7 +90,7 @@ function mk(f, w = gl.CLAMP_TO_EDGE) { const t = gl.createTexture(); gl.bindText
 function target(name, w, h, n = 1, fmt = gl.RGBA16F) { w = Math.max(1, w); h = Math.max(1, h); const o = fb[name] = { f: gl.createFramebuffer(), t: [], w, h }; gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); for (let i = 0; i < n; i++) { const t = mk(fmt === gl.RGBA16F ? gl.LINEAR : gl.NEAREST); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0); o.t.push(t); } gl.drawBuffers(o.t.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); }
 function resize() {
   for (const o of Object.values(fb)) { o.t.forEach((t) => gl.deleteTexture(t)); gl.deleteFramebuffer(o.f); } fb = {}; const w = cv.width = Math.round(main.width * scale), h = cv.height = Math.round(main.height * scale);
-  for (const l of layers) { const k = l === 'base' ? 0.5 : scale; L2[l].canvas.width = Math.ceil(main.width * k); L2[l].canvas.height = Math.ceil(main.height * k); }
+  for (const l of [...layers, ...more]) { const k = half.test(l) ? 0.5 : scale; L2[l].canvas.width = Math.ceil(main.width * k); L2[l].canvas.height = Math.ceil(main.height * k); }
   target('geo', w, h, 1, gl.RGBA32UI); target('lit', w, h, 2); target('ref', w, h); target('rip', w >> 1, h >> 1); target('vol', w >> 2, h >> 2); target('volb', w >> 2, h >> 2); for (const n of ['puff', 'puffb']) target(n, w >> 1, h >> 1); for (const n of ['body', 'bodyb']) target(n, w >> 2, h >> 2); for (let i = 1; i <= 4; i++) target('b' + i, w >> (i + 1), h >> (i + 1));
 }
 function pass(name, out, uni, tx, count = 0) {
@@ -106,19 +107,58 @@ const mute = (c, s) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) =>
 
 // ---------------------------------------------------------------- what the game calls while it draws
 const bare = new WeakMap(), NATURE = { tree: 1, shroom: 1, rock: 2, pillar: 2, pine: 4 };
+/** Boxes of figures, and of things that do not move, drawn so far. */
+const behind = [], solid0 = [], nil = document.createElement('canvas').getContext('2d'); nil.canvas.width = nil.canvas.height = 1;
+const meet = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && a.y - a.h < b.y + 14 && b.y - b.h < a.y + 14;
+const area = (b) => { const k = T.a * 0.5; return [Math.round((b.x - b.w / 2) * k + T.e * 0.5), Math.round((b.y - b.h) * k + T.f * 0.5), Math.round(b.w * k), Math.round((b.h + 14) * k)]; };
+/** The height in the picture as a colour: coarse in red, fine in green, so that even a mixed dot at an edge makes sense. Blue: where across, and whether it can move. */
+const inkOf = (b) => { const v = (((b.y / 8) % 255) + 255) % 255; return `rgb(${Math.floor(v)},${Math.round((v % 1) * 255)},${(Math.round((((b.x % 64) + 64) % 64) * 2) & 127) + (b.fixed ? 128 : 0)})`; };
+function foot(c, b, r = area(b), how = 'source-over') { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = how; c.fillStyle = inkOf(b); c.fillRect(...r); c.globalCompositeOperation = 'source-over'; }
+/** A figure in a crowd: its body belongs to it, the corners of its box only where nobody else is. */
+function body(c, b) { const [x, y, w, h] = area(b); foot(c, b, [x, y, w, h], 'destination-over'); const t = h * (b.flat ? 0.42 : 0.92); c.beginPath(); c.ellipse(x + w / 2, y + h - t / 2, w * (b.w > 80 && !b.flat ? 0.24 : 0.36), t / 2, 0, 0, 7); c.fill(); }
+/** The outline of a thing that does not move, filled with its colour. Made once, then only copied. */
+const shapes = new Map(); let shapesOf = null;
+function shapeOf(it, b, draw) {
+  if (shapesOf !== G.map) { shapesOf = G.map; shapes.clear(); } const key = it.o || it.q || it.ty * 4096 + it.tx, old = shapes.get(key), open = it.o ? !!it.o.open : false; if (old && old.open === open && Math.abs(old.bx - b.x) + Math.abs(old.by - b.y) < 8) return old;
+  const w = Math.ceil(b.w) + 24, h = Math.ceil(b.h) + 44, mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d'); }, a = mk(), o = mk(), x = b.x - b.w / 2 - 12, y = b.y - b.h - 12;
+  a.translate(-x, -y); silent(it, a, 'source-over', draw); a.setTransform(1, 0, 0, 1, 0, 0); a.globalAlpha = 1; a.globalCompositeOperation = 'source-atop'; a.fillStyle = inkOf(b); a.fillRect(0, 0, w, h); for (const [p, q] of EDGE) o.drawImage(a.canvas, p, q);
+  const s = { im: o.canvas, x, y, open, bx: b.x, by: b.y }; shapes.set(key, s); return s;
+}
+/** Draws something once more, without its light and its shadow. */
+function silent(it, l, how, draw) { const on = stage.on; l.save(); l.globalCompositeOperation = how; stage.on = { stand: l, marks: nil, glow: nil, top: nil, k: 1 }; draw(it, l); stage.on = on; l.restore(); }
+const EDGE = [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 0]];
+/** Copies a cut-out, a dot wider on every side, so that the edge of a figure still belongs to it. */
+function grow(c, from, [x, y, w, h]) { x = Math.max(0, x); y = Math.max(0, y); w = Math.min(w, from.width - x); h = Math.min(h, from.height - y); if (w <= 0 || h <= 0) return; c.setTransform(1, 0, 0, 1, 0, 0); for (const [a, b] of EDGE) c.drawImage(from, x, y, w, h, x + a, y + b, w, h); }
 const painter = {
-  begin(m) { const s = main.width + 'x' + main.height + '/' + scale; if (size !== s) { size = s; resize(); } T = m; for (const l of layers) { const c = L2[l]; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, c.canvas.width, c.canvas.height); } stage.on = { stand: L2.stand, marks: L2.marks, glow: L2.glow, top: main.getContext('2d'), k: scale }; },
+  begin(m) { const s = main.width + 'x' + main.height + '/' + scale; if (size !== s) { size = s; resize(); } T = m; behind.length = solid0.length = 0; for (const l of [...layers, ...more]) { const c = L2[l]; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, c.canvas.width, c.canvas.height); } stage.on = { stand: L2.stand, marks: L2.marks, glow: L2.glow, top: main.getContext('2d'), k: scale }; },
   layer(n) { const c = L2[n], k = scale; c.setTransform(T.a * k, 0, 0, T.d * k, T.e * k, T.f * k); return c; },
   view: () => T,
   /** Trees and rocks without the piece of ground they are normally drawn with. */
   tiles() { let t = bare.get(G.tiles); if (!t) { t = G.map.wild ? S.makeTiles(G.pal, G.map.nature, true) : G.tiles; bare.set(G.tiles, t); } return t; },
   /** A wall is made by the shader, but it still has to cover what stands behind it. */
-  wall(it) { const im = it.low ? G.tiles.low : G.tiles.wall, s = L2.stand; s.globalCompositeOperation = 'destination-out'; s.drawImage(im, it.x - 33, it.y - (it.low ? S.LOW : S.WH) - 1); s.globalCompositeOperation = 'source-over'; },
-  /** Remembers how far down the picture the feet of this thing are. */
-  base(it) {
-    let x, y, w = 60, h = 90; if (it.o && !it.o.gate && /^(stairs|up|page|herb)$/.test(it.o.kind)) return;
+  wall(it) { const im = it.low ? G.tiles.low : G.tiles.wall, s = L2.stand; s.globalCompositeOperation = 'destination-out'; s.drawImage(im, it.x - 33, it.y - (it.low ? S.LOW : S.WH) - 1); s.globalCompositeOperation = 'source-over'; if (behind.length) { const f = this.layer('figs'); f.globalCompositeOperation = 'destination-out'; f.drawImage(im, it.x - 33, it.y - (it.low ? S.LOW : S.WH) - 1); f.globalCompositeOperation = 'source-over'; } },
+  /** Everything that moves is drawn on a sheet of its own, and what comes to stand in front of it is cut out of that sheet. So in the end it is known, dot by dot, who is seen where. */
+  put(it, draw) {
+    const s = stage.on.stand, box = this.box(it), fig = !(it.k === 0 || it.k === 11 || (it.k === 1 && it.o.kind !== 'npc'));
+    if (fig) { if (box) { behind.push(box); body(L2.feet, box); } stage.on.stand = this.layer('figs'); draw(it, L2.figs); stage.on.stand = s; return; }
+    draw(it, s); if (!box) return;
+    if (behind.some((b) => meet(b, box))) { this.layer('figs'); silent(it, L2.figs, it.hid ? 'source-atop' : 'destination-out', draw); }
+    // most plants stand in rows and hardly differ from the one behind, a box is good enough for them; everything else, and whatever stands before it, gets its true outline
+    if (it.k !== 1 && !solid0.some((b) => meet(b, box))) return foot(L2.base, box); if (it.k === 1) solid0.push(box);
+    const s1 = shapeOf(it, box, draw), c = L2.base; c.setTransform(T.a * 0.5, 0, 0, T.d * 0.5, T.e * 0.5, T.f * 0.5); c.drawImage(s1.im, s1.x + box.x - s1.bx, s1.y + box.y - s1.by);
+  },
+  /** The two sheets become one again. */
+  gather() {
+    if (!behind.length) return; const s = L2.stand, c = L2.feet, from = L2.figs.canvas; s.setTransform(1, 0, 0, 1, 0, 0); s.drawImage(from, 0, 0);
+    let l = c.canvas.width, t = c.canvas.height, r = 0, d = 0; for (const b of behind) { const [x, y, w, h] = area(b); l = Math.min(l, x); t = Math.min(t, y); r = Math.max(r, x + w); d = Math.max(d, y + h); }
+    l = Math.max(0, l - 1); t = Math.max(0, t - 1); r = Math.min(c.canvas.width, r + 1); d = Math.min(c.canvas.height, d + 1); if (r <= l || d <= t) return; const q = [l, t, r - l, d - t], k = 2 * scale;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.save(); c.beginPath(); c.rect(...q); c.clip(); c.globalCompositeOperation = 'destination-in'; c.drawImage(from, ...q.map((v) => v * k), ...q); c.restore(); grow(L2.base, c.canvas, q);
+  },
+  /** Where a thing is, and how far down the picture its feet are. */
+  box(it) {
+    let x, y, w = 60, h = 90; if (it.o && !it.o.gate && /^(stairs|up|page|herb)$/.test(it.o.kind)) return null;
     if (it.k === 0 || it.k === 11) { x = it.x; y = it.y + 16; w = it.k ? 40 : 66; h = it.k ? 30 : 70; } else { const o = it.o; [x, y] = S.iso(o.x, o.y); if (o.gate === 'door') { w = 150; h = 130; y += 22; } else if (o.gate || o.kind === 'way') { w = 120; h = 100; y += 16; } else if (o.kind === 'house') { w = 170; h = 190; y += 14; } else if (it.k === 2) { w = Math.max(84, o.r * 270); h = Math.max(90, o.r * 260); } }
-    const c = L2.base, v = Math.max(0, Math.min(65535, Math.round((y + 4000) * 4))), k = T.a * 0.5; c.fillStyle = `rgb(${v >> 8},${v & 255},${(Math.round((((x % 64) + 64) % 64) * 2) & 127) + (it.k === 0 || it.k === 11 || (it.o && it.o.kind === 'house') ? 128 : 0)})`; c.setTransform(1, 0, 0, 1, 0, 0); c.fillRect(Math.round((x - w / 2) * k + T.e * 0.5), Math.round((y - h) * k + T.f * 0.5), Math.round(w * k), Math.round((h + 14) * k));
+    return { x, y, w, h, flat: it.k === 4 || it.k === 5 || it.k === 7 || it.k === 10, fixed: it.k === 0 || it.k === 11 || (it.o && it.o.kind === 'house') };
   },
   render(lights, heroes) {
     stage.on = null; const m = G.map, W = now, Q = LEVELS[built], solid = m.wild || m.town ? 1 : 0, t = G.rt % 1000, zoom = T.a * scale; weather(m, dtNow);

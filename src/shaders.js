@@ -12,6 +12,7 @@ vec2 h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.y
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return textureLod(tNoise,(i+f+.5)/256.,0.).r; }
 float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<OCT;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p+7.; a*=.5; } return s; }
 vec2 isoOf(vec2 frag){ return (vec2(frag.x, uRes.y-frag.y)-uView.xy)/uView.z; }
+float footOf(vec4 b, float y){ return y+mod((b.r*255.+b.g)*8.-y+1020.,2040.)-1020.; } // how far down the picture the thing stands that is seen here
 vec2 at(vec2 iso, float z){ float s=(iso.y+z*PX)/16., d=iso.x/32.; return vec2(s+d,s-d)*.5; }
 vec2 fragOf(vec3 p){ vec2 q=vec2((p.x-p.y)*32.,(p.x+p.y)*16.-p.z*PX)*uView.z+uView.xy; return vec2(q.x,uRes.y-q.y); }
 vec4 hgt(vec2 p){ return textureLod(tHgt,(p-uOrg)/${HT}.0,0.); }
@@ -106,16 +107,16 @@ void main(){
   vec3 alb=a0.rgb*a0.rgb,own=a2.rgb*a2.rgb*2.5; float rough=a0.a,wet=a2.a,ao=float(gb.w>>15&63u)/63.,seen=float(gb.w>>21&63u)/63.,shine=1.+float(gb.w>>27)/31.*2.,emi=0.,kind=float(gb.w>>12&3u),sg=(gb.w>>14&1u)==1u?-1.:1.; vec3 n=vec3(nx,sg*sqrt(max(0.,1.-dot(nx,nx)))),pos=vec3(at(iso,gz),gz);
   // whatever stands here. The drawing is flat, but its ink lines tell where one part ends and the next begins: every part becomes a cushion, the lines become creases.
   vec4 st=texture(tStand,su); vec3 soft=vec3(0); bool scen=false;
-  if(st.a>.02){ vec4 b=texture(tBase,su); vec3 raw=st.rgb/max(st.a,.05),sa=lin(raw); float by=(b.r*255.*256.+b.g*255.)/4.-4000.; if(b.a<.5) by=iso.y;
+  if(st.a>.02){ vec4 b=texture(tBase,su); vec3 raw=st.rgb/max(st.a,.05),sa=lin(raw); float by=footOf(b,iso.y); if(b.a<.5) by=iso.y;
     float hh=max(0.,(by-iso.y)/PX), full=smoothstep(.55,.95,st.a), mx0=max(raw.r,max(raw.g,raw.b)), col=smoothstep(.1,.19,mx0);
     vec2 e=uView.z*1.3/uRes; vec4 pf=texture(tPuff,uv); float bd=texture(tBody,uv).r;
     vec2 g1=vec2(texture(tPuff,uv+vec2(e.x,0)).a-texture(tPuff,uv-vec2(e.x,0)).a,texture(tPuff,uv+vec2(0,e.y)).a-texture(tPuff,uv-vec2(0,e.y)).a);
     vec4 bx=texture(tBody,uv+vec2(e.x*2.,0))-texture(tBody,uv-vec2(e.x*2.,0)),byy=texture(tBody,uv+vec2(0,e.y*2.))-texture(tBody,uv-vec2(0,e.y*2.)); vec2 g2=vec2(bx.r+bx.g*.6,byy.r+byy.g*.6);
     vec2 loc=vec2(mod(iso.x-mod(b.b*255.+.5,128.)*.5+96.,64.)-32.,iso.y-by); float gr=fbm(loc*.42+3.); vec2 rub=vec2(fbm(loc*.42+vec2(3.6,3.))-gr,gr-fbm(loc*.42+vec2(3.,3.6)));
     vec2 nn=-g1*1.7-g2*2.3-rub*.6*col; nn/=max(1.,length(nn)*1.05); vec3 sn=normalize(RIGHT*nn.x+UP*nn.y+CAM*sqrt(max(0.,1.-dot(nn,nn))));
-    vec3 fill=pf.rgb/max(pf.a,.03); float fm=max(fill.r,max(fill.g,fill.b)); vec3 crease=mix(vec3(.004),fill*min(.5,mix(.17,.055,smoothstep(.55,.9,bd))/max(fm,.001)),smoothstep(.02,.16,pf.a)); sa=mix(crease,sa,col);
-    float mx=max(sa.r,max(sa.g,sa.b)),mn=min(sa.r,min(sa.g,sa.b)),sat=(mx-mn)/max(mx,.01); emi=smoothstep(.5,.95,mx)*smoothstep(.35,.8,sat)*full;
-    if(st.a>.5&&b.a>.5){ kind=2.; scen=b.b>.499; pos=vec3(at(vec2(iso.x,by),0.),hh); n=sn; float metal=smoothstep(.42,.12,sat)*smoothstep(.1,.28,mx)*(1.-smoothstep(.6,.8,mx)); rough=mix(.62,.3,metal); shine=mix(.55,2.2,metal); sa*=mix(.74+.52*gr,.7,metal); ao=(.5+.5*smoothstep(0.,.7,hh))*mix(.5,1.,smoothstep(.35,.95,pf.a+.25*bd)); wet=0.; rough=mix(rough,rough*.6,uWet*uSolid); seen=max(seen,smoothstep(.2,.9,texture(tMap,pos.xy/uMapS).a)); }
+    vec3 fill=pf.rgb/max(pf.a,.03); float fm=max(fill.r,max(fill.g,fill.b)); vec3 crease=mix(vec3(.004),fill*min(.5,mix(.17,.055,smoothstep(.55,.9,bd))/max(fm,.001)),smoothstep(.02,.16,pf.a)); if(b.b<.5) crease*=.38; sa=mix(crease,sa,col); // eyes, brows and outlines of figures stay dark
+    float mx=max(sa.r,max(sa.g,sa.b)),mn=min(sa.r,min(sa.g,sa.b)),sat=(mx-mn)/max(mx,.01); emi=smoothstep(.5,.95,mx)*smoothstep(.68,.8,sat)*full; // only fire and magic shine by themselves, faces do not
+    if(st.a>.5&&b.a>.5){ kind=2.; scen=b.b>.499; if(!scen) sa*=mix(1./(1.+max(0.,mx-.25)*1.35),1.,emi); pos=vec3(at(vec2(iso.x,by),0.),hh); n=sn; float metal=smoothstep(.42,.12,sat)*smoothstep(.1,.28,mx)*(1.-smoothstep(.6,.8,mx)); rough=mix(.62,.3,metal); shine=mix(.55,2.2,metal); sa*=mix(.74+.52*gr,.7,metal); ao=(.5+.5*smoothstep(0.,.7,hh))*mix(.5,1.,smoothstep(.35,.95,pf.a+.25*bd)); wet=0.; rough=mix(rough,rough*.6,uWet*uSolid); seen=max(seen,smoothstep(.2,.9,texture(tMap,pos.xy/uMapS).a)); }
     alb=mix(alb,sa,st.a); soft=lin(st.rgb)*(1.-full)*.16; if(st.a>.5) own=vec3(0); if(uCover>0.&&uSolid>.5&&st.a>.5) alb=mix(alb,vec3(.56,.64,.75),.8*uCover*smoothstep(.25,.75,nn.y)); }
   bool fig=kind>1.5; vec3 col=alb*uAmb*ao*(fig?.75+2.9*pow(max(0.,dot(n,KEY)*.6+.4),2.):.6+.4*n.z)*(fig?1.25:1.); vec3 v=pos+n*(fig?.0:.07); if(fig) v.z=max(v.z,.25);
   float wrap=scen?.6:fig?.16:0., own2=scen?1.1:fig?.5:.25, rim=fig?pow(1.-max(dot(n,CAM),0.),2.5):0.; col+=uAmb*rim*(.5+.5*n.z)*(alb+.03)*2.2;
@@ -138,7 +139,7 @@ void main(){ vec2 uv=gl_FragCoord.xy/uRes, su=vec2(uv.x,1.-uv.y); vec4 a=texture
 #if MIRROR
   if(n.z<.5&&a.a>.08){ vec2 iso=isoOf(gl_FragCoord.xy); vec2 bend=vec2(n.x-n.y,(n.x+n.y))*vec2(26.,12.)*(1.05-a.a*.5); vec3 r=vec3(0); float hit=0.;
     for(int i=1;i<MIRROR;i++){ float s=float(i)*2.6; vec2 q=iso+bend*(s/60.)-vec2(0,s); vec2 f=vec2(q.x*uView.z+uView.x,uRes.y-(q.y*uView.z+uView.y)); vec2 w=f/uRes; if(w.y>1.||w.x<0.||w.x>1.) break; vec2 wu=vec2(w.x,1.-w.y);
-      vec4 st=texture(tStand,wu); if(st.a>.6){ vec4 b=texture(tBase,wu); float by=(b.r*255.*256.+b.g*255.)/4.-4000.; if(b.a>.5&&abs(by-(iso.y-s*.5))<3.2){ r=texture(tLit,w).rgb; hit=1.; break; } }
+      vec4 st=texture(tStand,wu); if(st.a>.6){ vec4 b=texture(tBase,wu); float by=footOf(b,iso.y); if(b.a>.5&&abs(by-(iso.y-s*.5))<3.2){ r=texture(tLit,w).rgb; hit=1.; break; } }
       if(uSolid<.5){ float z=s*.5/PX; vec4 m=texture(tNor,w); if(m.z>.5&&m.z<1.5&&abs(m.w-z)<.07){ r=texture(tLit,w).rgb; hit=1.; break; } } }
     float fr=mix(.12,.62,a.a*a.a); if(hit<.5) r=uAmb*.07*(uSolid+.2); col=mix(col,col*.75+r*1.15,fr*step(.5,hit))+r*fr*(1.-hit); }
 #endif

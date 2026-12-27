@@ -572,6 +572,7 @@ function houseWindow(c, x0, x1, k, lit) {
   if (lit) glow(c, xm, -1 + xm * k, x1 - x0, '#ffb040', 0.32);
 }
 const PLACE = scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow, shadow, INK, WOOD, WH, LOW });
+export const houseFront = (c, v, lit, t) => PLACE.houseFront(c, v, lit, t);
 export const makeTiles = PLACE.makeTiles;
 /** Floats over somebody who has a story to tell. */
 export function drawTaleMark(c, t) { c = over(c); const y = -62 + Math.sin(t * 2.4) * 3; glow(c, 0, y, 16, '#ffd870', 0.55); star(c, 0, y, 8, '#ffe9a0', INK, 4, 0); }

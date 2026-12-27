@@ -196,6 +196,40 @@ export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow,
     P(c, [...FB, ...RF, 36, -68, 5, -10], '#4a3626', INK, 1.5); P(c, [...RF, 73, -45, 69, -41, 35.4, -67], '#5c4532', INK, 1.5); line(c, [...RB, ...RF], INK, 4.6); line(c, [...RB, ...RF], shade(slope, 1.25), 2.2);
     c.restore();
   }
+  // The same kind of house for the painted scenes, seen from the street: nobody looks down on it there. The ground is at 0.
+  const sizeOf = (v) => ({ w: 45 + (v % 4) * 5, h: v % 4 === 2 ? 74 : 47, gable: v % 2 === 1 }), fronts = new Map();
+  function houseFront(c, v, lit, t) {
+    const key = (v % 60) * 2 + (lit ? 1 : 0), { w, h, gable } = sizeOf(v), out = v % 3 ? 1 : -1; let k = fronts.get(key);
+    if (!k) { k = cv(480, 540); const q = k.getContext('2d'); q.scale(3, 3); q.translate(80, 170); paintFront(q, v, lit); fronts.set(key, k); }
+    c.drawImage(k, -80, -170, 160, 180); if (!lit) return;
+    for (let i = 0; i < 3; i++) { const q = (t * 0.14 + i / 3 + v * 0.13) % 1; E(c, out * w * 0.5 + Math.sin(t * 0.7 + i * 2 + v) * 4 + q * 12, -h - 66 - q * 30, 3 + q * 6, 2.6 + q * 5, `rgba(190,190,205,${0.24 * (1 - q)})`, null); }
+    for (const x of [-0.56, 0.56]) glow(c, x * w, gable || h < 60 ? -27 : -28, 24 + Math.sin(t * 2.3 + v) * 2, '#ffb040', 0.3);
+  }
+  function paintFront(c, v, lit) {
+    const { w, h, gable } = sizeOf(v), mat = v % 3, roof = ROOF[v % 5], col = SIDE[mat][0], beam = '#33261d', top = h + (gable ? 50 : 44), out = v % 3 ? 1 : -1, box = (x0, y0, x1, y1) => [x0, y0, x1, y0, x1, y1, x0, y1];
+    const wall = gable ? [-w, 0, -w, -h, 0, -top, w, -h, w, 0] : box(-w, -h, w, 0);
+    // chimney first, it stands behind the ridge
+    P(c, box(out * w * 0.5 - 6, -h - 60, out * w * 0.5 + 6, -h - 8), '#5c5a64', INK, 1.7); for (let y = 0; y < 4; y++) line(c, [out * w * 0.5 - 6, -h - 20 - y * 9, out * w * 0.5 + 6, -h - 20 - y * 9], '#454450', 1); P(c, box(out * w * 0.5 - 8, -h - 65, out * w * 0.5 + 8, -h - 60), '#6a6874', INK, 1.4);
+    P(c, wall, col); inside(c, wall, () => {
+      if (mat === 1) for (let y = 0; y < top; y += 9) for (let x = -w - (y % 2 ? 7 : 0); x < w; x += 14) P(c, box(x + 0.7, -y - 8.3, x + 13.3, -y - 0.7), shade(col, 0.9 + ((x * 7 + y * 3 + 900) % 5) * 0.06), shade(col, 0.66), 0.8);
+      else if (mat === 2) for (let y = 5; y < top; y += 5.6) line(c, [-w, -y, w, -y], shade(col, 0.7), 1);
+      else { for (let i = 0; i < 9; i++) E(c, -w + ((i * 37) % (w * 2)), -12 - ((i * 23) % (h - 14)), 6, 1.6, shade(col, 0.93), null); for (let y = 0; y <= h; y += h > 60 ? 37 : 23.5) if (y) line(c, [-w, -y, w, -y], beam, 3); for (const x of [-w + 1.6, -w * 0.33, w * 0.33, w - 1.6]) line(c, [x, 0, x, -h], beam, 2.8); line(c, [-w + 2, -2, -w * 0.72, -9], beam, 2.4); line(c, [w - 2, -2, w * 0.72, -9], beam, 2.4); if (gable) { line(c, [0, -h, 0, -top], beam, 2.8); line(c, [-w * 0.5, -h, 0, -h - 26], beam, 2.2); line(c, [w * 0.5, -h, 0, -h - 26], beam, 2.2); } }
+      P(c, box(-w, -6, w, 1), '#4c4b52', INK, 1); for (let x = -w + 6; x < w; x += 11) line(c, [x, 0, x, -6], '#37363d', 1);
+      const g = c.createLinearGradient(0, -h - 2, 0, -h + 16); g.addColorStop(0, 'rgba(8,5,14,0.6)'); g.addColorStop(1, 'rgba(8,5,14,0)'); if (!gable) { c.fillStyle = g; c.fillRect(-w, -h - 2, w * 2, 18); } // the eaves throw a shadow
+    }); P(c, wall, null, INK, 2);
+    const pane = (x, y, a, b) => { P(c, box(x - a - 2, y - b - 2, x + a + 2, y + b + 2), '#3a2a20', INK, 1.4); P(c, box(x - a, y - b, x + a, y + b), lit ? '#ffb84a' : '#0c0a10', null); if (lit) P(c, box(x - a, y, x + a, y + b), '#ffd079', null); line(c, [x, y - b, x, y + b], '#3a2a20', 1.6); line(c, [x - a, y - 1, x + a, y - 1], '#3a2a20', 1.6); };
+    const shut = ['#4a5a3a', '#6a3a30', '#3a4a62'][(v >> 1) % 3]; for (const s of [-1, 1]) for (const y of h > 60 ? [-27, -57] : [-27]) { const x = s * w * 0.56; for (const q of [-1, 1]) P(c, box(x + q * 10.4 - 3, y - 8.5, x + q * 10.4 + 3, y + 8.5), shut, INK, 1.1); pane(x, y, 5.6, 6.6); if (y === -27) { P(c, box(x - 9, y + 9, x + 9, y + 13), '#5a4030', INK, 1.1); if (v % 5 !== 1) for (let i = 0; i < 4; i++) E(c, x - 6.6 + i * 4.4, y + 8, 2.5, 2.2, ['#c04a5a', '#d8b04a', '#c878a8'][(i + v) % 3], INK, 0.7); } }
+    // door with a step and a round top
+    P(c, box(-12, -2.5, 12, 2), '#6a6870', INK, 1.2); P(c, [-9, -2, -9, -25, -5, -31, 5, -31, 9, -25, 9, -2], '#2a1c14', INK, 1.6); P(c, [-7, -2, -7, -24, -4, -29, 4, -29, 7, -24, 7, -2], '#5a3e2a', null); for (const x of [-3, 2]) line(c, [x, -2, x, -29], '#3c281a', 1); E(c, 4.4, -14, 1.2, 1.3, '#d0a850', INK, 0.7);
+    if (gable) { // the roof is only seen edge on: two long boards with the tiles above them
+      for (const s of [-1, 1]) { const a = [s * (w + 9), -h + 8], b = [0, -top - 1], a1 = [s * (w + 11), -h - 1], b1 = [0, -top - 12]; P(c, [...a, ...b, ...b1, ...a1], s < 0 ? roof : shade(roof, 0.8), INK, 1.8); for (let i = 1; i < 11; i++) { const q = i / 11; line(c, [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a1[0] + (b1[0] - a1[0]) * q, a1[1] + (b1[1] - a1[1]) * q], shade(roof, 0.55), 1.1); } line(c, [...a, ...b], '#5c4532', 3); }
+      if (mat) { E(c, 0, -h - 15, 6, 6.6, '#3a2a20', INK, 1.3); E(c, 0, -h - 15, 4.2, 4.8, lit ? '#ffc15a' : '#0c0a10', null); line(c, [0, -h - 20, 0, -h - 10], '#3a2a20', 1.2); line(c, [-4.4, -h - 15, 4.4, -h - 15], '#3a2a20', 1.2); }
+    } else {
+      const RO = [-w - 9, -h + 5, w + 9, -h + 5, w - 5, -top, -w + 5, -top], rows = 7, L = (q) => -w - 9 + 14 * q, Y = (q) => -h + 5 + (h - top - 5) * q; P(c, RO, roof, INK, 2);
+      inside(c, RO, () => { for (let i = 0; i < rows; i++) { const y0 = Y(i / rows), y1 = Y((i + 1) / rows); P(c, box(-w - 9, y1, w + 9, y0), shade(roof, 0.8 + i * 0.045), null); for (let x = L(i / rows) - (i % 2 ? 5 : 0), j = 0; x < w + 9; x += 10, j++) { line(c, [x, y0, x, y1], shade(roof, 0.62), 0.9); if ((i * 5 + j * 3 + v) % 11 === 0) P(c, box(x, y1, x + 10, y0), shade(roof, 0.68), null); } line(c, [-w - 9, y0, w + 9, y0], shade(roof, 0.48), 1.4); } }); P(c, RO, null, INK, 2); line(c, [-w + 4, -top, w - 4, -top], INK, 5); line(c, [-w + 4, -top, w - 4, -top], shade(roof, 1.25), 2.4); line(c, [-w - 9, -h + 5.5, w + 9, -h + 5.5], '#4a3626', 3);
+      if (v % 4 === 0) { const x = -out * w * 0.32, y = -h - 16; P(c, [x - 11, y + 12, x - 11, y - 5, x, y - 16, x + 11, y - 5, x + 11, y + 12], col, INK, 1.6); pane(x, y + 1, 4.6, 5.4); P(c, [x - 14, y - 2, x, y - 16, x, y - 21, x - 16, y - 5], shade(roof, 1.1), INK, 1.5); P(c, [x + 14, y - 2, x, y - 16, x, y - 21, x + 16, y - 5], shade(roof, 0.85), INK, 1.5); }
+    }
+  }
   /** Small and middling things. t is the time, used: open, spent or empty. */
   const thing = {
     tree(c) { shadow(c, 14); plant(c, 'tree', 1.06); }, rock(c) { shadow(c, 16); plant(c, 'rock', 1.001); },
@@ -232,5 +266,5 @@ export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow,
       for (const [x, y, h] of [[19, -4, 19], [23, -1, 23], [26, 2, 16]]) { const s = Math.sin(t * 1.2 + x) * 1.4; line(c, [x, y, x + s, y - h], '#4a6a3a', 1.7); P(c, [x, y, x - 3 + s, y - h * 0.6, x + 0.6, y - 2], '#5a7d45', null); RR(c, x + s - 1.3, y - h - 3, 2.8, 6.4, 1.2, '#6a4a2e', INK, 0.8); }
     },
   };
-  return { makeTiles, house, thing, plant };
+  return { makeTiles, house, houseFront, thing, plant };
 }

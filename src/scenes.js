@@ -1,5 +1,5 @@
 // Glimmerdeep – painted, animated scenes for the title screen, the intro and the cutscenes.
-import { drawHero, drawNpc, drawProp, drawCreature, ell as E, poly as P, drawStar as star, glow, INK } from './sprites.js';
+import { houseFront, drawHero, drawNpc, drawProp, drawCreature, ell as E, poly as P, drawStar as star, glow, INK } from './sprites.js';
 import { ACTS, CLASS_ORDER } from './data.js';
 import { paintShot } from './shots.js';
 import { limelight, cut, setting } from './limelight.js';
@@ -33,20 +33,16 @@ function embers(c, w, h, t, n = 24, col = '#ffb050') {
   for (let i = 0; i < n; i++) { const k = (t * (0.03 + h1(i) * 0.05) + h1(i + 7)) % 1; glow(c, h1(i + 3) * w + Math.sin(t * 0.7 + i) * 14, h * (1 - k), 2.5 + h1(i + 5) * 4, col, Math.sin(k * Math.PI) * 0.6); }
 }
 function snow(c, w, h, t) { c.fillStyle = 'rgba(230,240,255,0.7)'; for (let i = 0; i < 70; i++) { const k = (t * (0.05 + h1(i) * 0.05) + h1(i + 7)) % 1, r = 0.8 + h1(i + 2) * 1.6; c.fillRect((h1(i + 3) * w + Math.sin(t * 0.5 + i) * 20 + w) % w, k * h, r, r); } }
-function house(c, x, y, s, v, lit, t, k = 0) {
-  at(c, x, y, s, () => {
-    drawProp(c, { kind: 'house', v, dark: !lit }, t);
-    if (lit) glow(c, -33, -17, 26 + Math.sin(t * 2.3 + k) * 2, '#ffb040', 0.35);
-  });
-}
+/** A house from the front, like everything else in these pictures. Its foot stands a little below y. */
+const house = (c, x, y, s, v, lit, t) => at(c, x, y + 14 * s, s, () => houseFront(c, v, lit, t));
 const lantern = (c, x, y, s, n, t) => at(c, x, y, s, () => drawProp(c, { kind: 'lantern' }, t, { lights: n }));
 const npc = (c, x, y, s, id, t, flip = 1) => at(c, x, y, s, () => drawNpc(c, id, t), flip);
 const hero = (c, x, y, s, o, t, flip = 1, extra = {}) => at(c, x, y, s, () => drawHero(c, o.cls || 'knight', { t, face: 1, gear: o.gear || null, calm: 1, ...extra }), flip);
 const rat = (c, x, y, s, t, flip = 1) => at(c, x, y, s, () => { P(c, [-7, 0, -5, -5, 3, -6, 9, -2, 8, 0], '#2a221f', INK, 1); P(c, [-7, -1, -13, -3 + Math.sin(t * 8) * 2], null, '#4a3a34', 1.4, false); E(c, 6, -3, 0.9, 0.9, '#ff5040', null); }, flip);
 function flameBall(c, x, y, r, t, col = '#ffd070') { glow(c, x, y, r * 5, col, 0.55); glow(c, x, y, r * 2, '#ffffff', 0.7); E(c, x, y, r * (0.8 + Math.sin(t * 9) * 0.1), r, col, null); }
 
-/** A row of houses behind the square. */
-function row(c, w, gy, s, lit, t) { const n = Math.max(4, Math.ceil(w / (125 * s))); for (let i = 0; i < n; i++) house(c, (i + 0.5) * (w / n), gy + (i % 2 ? 0 : 7) * s, s * 0.85, i * 7 + 1, typeof lit === 'function' ? lit(i) : lit, t, i); }
+/** A row of houses behind the square, and through the gaps the smaller ones of the next street. */
+function row(c, w, gy, s, lit, t) { const n = Math.max(4, Math.ceil(w / (125 * s))), on = (i) => (typeof lit === 'function' ? lit(i) : lit); for (let i = 0; i <= n; i++) house(c, i * (w / n) + (h1(i) - 0.5) * 14 * s, gy - 5 * s, s * 0.52, i * 11 + 3, on(i) && i % 3 > 0, t); for (let i = 0; i < n; i++) house(c, (i + 0.5) * (w / n), gy + (i % 2 ? 0 : 7) * s, s * 0.85, i * 7 + 1, on(i), t); }
 function table(c, x, y, s, t, k) { at(c, x, y, s, () => {
   P(c, [-34, 0, -30, -14], null, INK, 4, false); P(c, [34, 0, 30, -14], null, INK, 4, false); P(c, [-40, -14, 40, -14, 36, -20, -36, -20], '#5a4030');
   for (let i = 0; i < 4; i++) { const tx = -27 + i * 18; // a carved turnip, a mug, a fish
@@ -112,7 +108,6 @@ const SCENES = {
   home(c, w, h, t, o) {
     const gy = h * 0.66, s = clamp(Math.min(w / 420, h / 460), 0.7, 2), n = o.lights || 1, k = clamp(t / 3);
     backdrop(c, w, h, gy, 'dusk', t, 0.5); row(c, w, gy, s, (i) => i <= t * 1.4, t);
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const q = (t * 0.12 + j / 4 + h1(i)) % 1; c.globalAlpha = 0.18 * (1 - q); E(c, (i + 0.4) * (w / 6) + Math.sin(q * 5 + i) * 8, gy - (76 + q * 70) * s, (4 + q * 11) * s, (3 + q * 8) * s, '#c8c0c8', null); } c.globalAlpha = 1;
     lantern(c, w * 0.5, gy + 24 * s, s * 1.3, k >= 1 ? n : n - 1, t);
     const hx = w * 0.2 + (w * 0.5 - 40 * s - w * 0.2) * k; hero(c, hx, gy + 46 * s, s * 1.15, o, t, 1, { moving: k < 1 }); if (k < 1) flameBall(c, hx + 16 * s, gy + 14 * s, 4 * s, t); else glow(c, w * 0.5, gy - 60 * s, 160 * s * clamp((t - 3) * 2), '#ffb060', 0.3);
     npc(c, w * 0.5 + 46 * s, gy + 44 * s, s * 1.1, 'oma', t, -1); npc(c, w * 0.8, gy + 38 * s, s, 'krims', t, -1); embers(c, w, h, t, 16);

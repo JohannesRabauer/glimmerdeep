@@ -2237,27 +2237,26 @@ function draw(dt) {
   for (const s of G.shots) list.push({ d: s.x + s.y, k: 5, o: s });
   for (const h of heroes()) list.push({ d: h.x + h.y, k: 6, o: h });
   list.sort((a, b) => a.d - b.d); if (look) c = look.layer('stand');
-  for (const it of list) {
-    if (look) { if (it.k === 0 && !solid) { look.wall(it); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x, deep?.fire); c.restore(); } continue; } look.base(it); }
-    if (it.k === 11) { drawSprout(c, it); continue; }
+  const one = (it, c) => {
+    if (it.k === 11) return drawSprout(c, it);
     if (it.k === 0) {
-      if (it.big) { const hid = heroes().some((h) => { const a = it.tx + 0.5 - h.x, b = it.ty + 0.5 - h.y; return a + b > 0 && a + b < 2.6 && Math.abs(a - b) < 1; }); c.globalAlpha = hid ? 0.5 : 1; c.drawImage(tiles.big, it.x - 33, it.y - S.WH - 1); c.globalAlpha = 1; continue; }
+      if (it.big) { const hid = heroes().some((h) => { const a = it.tx + 0.5 - h.x, b = it.ty + 0.5 - h.y; return a + b > 0 && a + b < 2.6 && Math.abs(a - b) < 1; }); it.hid = hid; c.globalAlpha = hid ? 0.5 : 1; c.drawImage(tiles.big, it.x - 33, it.y - S.WH - 1); c.globalAlpha = 1; return; }
       if (tiles.many) { // open country: every tree stands a little off, leans its own way and has its own shade; which shade comes in patches
         const h = ((it.tx * 73856093) ^ (it.ty * 19349663)) >>> 0, a = (h % 97) / 97, b = ((h >>> 7) % 89) / 89, flip = h & 1024 ? -1 : 1;
-        if (it.low) { c.save(); c.translate(it.x + (a - 0.5) * 6, it.y + 16); c.scale(flip * (0.9 + b * 0.24), 0.86 + a * 0.34); c.drawImage(tiles.low, -33, -S.LOW - 17); c.restore(); continue; }
+        if (it.low) { c.save(); c.translate(it.x + (a - 0.5) * 6, it.y + 16); c.scale(flip * (0.9 + b * 0.24), 0.86 + a * 0.34); c.drawImage(tiles.low, -33, -S.LOW - 17); c.restore(); return; }
         const patch = Math.sin(it.tx * 0.47 + it.ty * 0.21) + Math.sin(it.ty * 0.39 - it.tx * 0.17), v = h % 23 === 0 ? 6 : b < 0.24 ? (patch > 0 ? 4 : 5) : patch > 0.95 ? 2 : patch > 0.2 ? (a < 0.5 ? 3 : 0) : a < 0.5 ? 1 : 0, s = 0.86 + b * 0.32;
-        if (tiles.ground) c.drawImage(tiles.ground, it.x - 33, it.y - S.WH - 1); c.save(); c.translate(it.x + (a - 0.5) * 20, it.y + 16 + (b - 0.5) * 9); c.transform(flip * s, 0, (a - 0.5) * 0.12, s * (0.94 + a * 0.14), 0, 0); c.drawImage(tiles.many[v], -33, -S.WH - 17); c.restore(); continue;
+        if (tiles.ground) c.drawImage(tiles.ground, it.x - 33, it.y - S.WH - 1); c.save(); c.translate(it.x + (a - 0.5) * 20, it.y + 16 + (b - 0.5) * 9); c.transform(flip * s, 0, (a - 0.5) * 0.12, s * (0.94 + a * 0.14), 0, 0); c.drawImage(tiles.many[v], -33, -S.WH - 17); c.restore(); return;
       }
       if (it.low) c.drawImage(tiles.low, it.x - 33, it.y - S.LOW - 1);
       else { const h = ((it.x * 31 + it.y * 17) >>> 3) % 11; c.drawImage(tiles.walls[it.torch || h > 3 ? 0 : h > 1 ? 1 : 2] || tiles.wall, it.x - 33, it.y - S.WH - 1); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x, deep?.fire); c.restore(); } }
-      continue;
+      return;
     }
-    if (it.k === 6) { const [px, py0] = S.iso(it.o.x, it.o.y), py = py0 - (G.waves.length ? lift(G.waves, it.o.x, it.o.y) : 0); if (crew.length) playerRing(c, it.o, px, py); as(it.o, () => drawPlayer(c, px, py)); continue; }
-    if (it.k === 10) { drawThing(c, it.o, G, 1); continue; }
+    if (it.k === 6) { const [px, py0] = S.iso(it.o.x, it.o.y), py = py0 - (G.waves.length ? lift(G.waves, it.o.x, it.o.y) : 0); if (crew.length) playerRing(c, it.o, px, py); as(it.o, () => drawPlayer(c, px, py)); return; }
+    if (it.k === 10) return drawThing(c, it.o, G, 1);
     const o = it.o, [sx, sy] = S.iso(o.x, o.y);
     c.save(); c.translate(sx, sy - (G.waves.length ? lift(G.waves, o.x, o.y) : 0));
-    if (it.k === 8) { drawSpike(c, o); c.restore(); continue; }
-    if (it.k === 9) { c.globalAlpha = 0.42 * (1 - o.t / o.dur); S.drawHero(c, o.cls, { t: G.t, moving: true, face: o.face, atk: 0.5, form: o.form, gear: o.gear }); c.globalAlpha = 1; c.restore(); continue; }
+    if (it.k === 8) { drawSpike(c, o); c.restore(); return; }
+    if (it.k === 9) { c.globalAlpha = 0.42 * (1 - o.t / o.dur); S.drawHero(c, o.cls, { t: G.t, moving: true, face: o.face, atk: 0.5, form: o.form, gear: o.gear }); c.globalAlpha = 1; c.restore(); return; }
     if (it.k === 1) { S.drawProp(c, o, G.t, G); if (o.kind === 'npc' && taleOf(o.id)) S.drawTaleMark(c, G.t + o.x); if (o.id === 'oma' && goal === o) S.goalMark(c, -70, G.t); }
     else if (it.k === 2) drawEnemy(c, o);
     else if (it.k === 3) drawMinion(c, o);
@@ -2265,7 +2264,13 @@ function draw(dt) {
     else if (it.k === 4) { if (o.own && crew.length) { const col = heroCol(o.own); S.ell(c, 0, 0, 13, 6.5, S.rgba(col, 0.28), col, 2); } S.drawPickup(c, o, G.t); }
     else { c.translate(0, -16); if (!drawOdd(c, o, G)) S.drawShot(c, o, G.t); }
     c.restore();
+  };
+  for (const it of list) {
+    if (!look) one(it, c);
+    else if (it.k !== 0 || solid) look.put(it, one);
+    else { look.wall(it); if (it.torch) { c.save(); c.translate(it.x, it.y + 20); S.drawTorch(c, it.torch, G.t + it.x, deep?.fire); c.restore(); } }
   }
+  if (look) look.gather();
   for (const o of G.things) drawThing(c, o, G, 2);
   if (look) c = look.layer('glow');
   // effects on top
