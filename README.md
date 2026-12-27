@@ -175,6 +175,7 @@ Plain static files: no build step, no dependencies. Heroes, monsters and many th
 
 ```sh
 node tools/serve.mjs       # then open http://127.0.0.1:8765 (or pass another port)
+node --experimental-vm-modules test/syntax.mjs  # checks the syntax of every script
 node test/smoke.mjs        # checks texts, data, skills and dungeon generation
 node test/fight.mjs        # plays the real game without a browser: old saves, fights, every rune, guardians
 node test/net.mjs          # four players online over pretend lines that are slow and lose things

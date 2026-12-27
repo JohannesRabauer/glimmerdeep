@@ -3,7 +3,7 @@ import { pretendBrowser } from './browser.mjs';
 const web = pretendBrowser(), KEY = 'funkeltief-save-v1';
 const { boot, newGame, continueGame, setSetting, setVol } = await import('../src/game.js');
 const { CLASS_ORDER, MODES, setLang } = { ...(await import('../src/data.js')), ...(await import('../src/i18n.js')) };
-let checks = 0, bad = 0;
+let checks = 0, bad = 0; const mishaps = []; { const say = console.error; console.error = (...a) => { if (String(a[0]).startsWith('Glimmerdeep, ')) mishaps.push(String(a[0]).slice(0, 200)); say(...a); }; } // the game goes on after a mistake while drawing, the test does not
 const ok = (c, msg) => { checks++; if (!c) { bad++; if (bad < 40) console.error('✗ ' + msg); } };
 const attempt = (what, fn) => { try { return fn(); } catch (e) { ok(false, `${what}: ${e.stack.split('\n').slice(0, 3).join(' | ')}`); } };
 boot(); const FT = globalThis.FT, G = FT.G;
@@ -86,7 +86,7 @@ attempt('out of the wall', () => {
     const was = { n: alive().filter((e) => e.type !== 'sporecap').length, elite: alive().map((e) => e.mod || '').sort().join(), props: G.props.length, open: G.props.filter((p) => p.open).length, seen: G.explored.reduce((a, b) => a + b, 0), x: P.x, y: P.y, dark: G.event?.kind === 'dark' };
     P = reopen(); ok(G.floor === f && G.map !== m, w + 'goes on there, not on floor ' + G.floor); ok(G.map.seed === m.seed && G.map.tiles.join() === m.tiles.join(), w + 'same layout');
     ok(alive().length === was.n, `${w}${alive().length} enemies instead of ${was.n}`); ok(alive().map((e) => e.mod || '').sort().join() === was.elite, w + 'elites kept their traits'); ok(G.props.length === was.props && G.props.filter((p) => p.open).length === was.open, w + 'props and opened chests');
-    ok(!hurtOne || alive().some((e) => e.type === hurtOne.type && Math.abs(e.hp / e.maxHp - 0.5) < 0.02 + 0.5 / e.maxHp), w + 'the wounded one is still wounded'); ok(G.pickups.some((p) => p.item?.id === 'lying') || P.inv.some((i) => i.id === 'lying'), w + 'loot still lies there'); ok(G.explored.reduce((a, b) => a + b, 0) >= was.seen, w + 'map still known');
+    ok(!hurtOne || alive().some((e) => e.type === hurtOne.type && Math.abs(e.hp / e.maxHp - 0.5) < 0.02 + 0.5 / e.maxHp), w + 'the wounded one is still wounded'); ok(G.pickups.some((p) => p.item?.id === 'lying') || P.inv.some((i) => i.id === 'lying'), w + 'loot still lies there'); ok(G.pickups.every((p) => p.kind !== 'item' || /^#[0-9a-f]{6}$/i.test(p.color)), w + 'and has its colour, or the picture stays black'); for (let i = 0; i < 3; i++) FT.paint(); ok(G.explored.reduce((a, b) => a + b, 0) >= was.seen, w + 'map still known');
     ok(!far || Math.hypot(P.x - was.x, P.y - was.y) < 1, w + 'at the same place'); ok(Math.abs(P.hp / P.maxHp - 0.7) < 0.05, w + 'no healing: ' + P.hp / P.maxHp); ok(!!G.boss === !!m.boss && (G.event?.kind === 'dark') === was.dark, w + 'guardian and event'); run(3); sane(w);
     P.hp = 0; P.dead = true; FT.save(); P = reopen(); ok(G.floor === f && P.hp === P.maxHp && Math.hypot(P.x - G.map.start.x, P.y - G.map.start.y) < 1, w + 'a fallen hero starts at the entrance'); });
   attempt('going on after a guardian', () => { let P = hero('knight', 40, 1); P.acts = 1; enter(18); const b = G.boss; b.dead = true; P = reopen(); ok(G.boss.dead && !alive().some((e) => e.boss), 'it stays dead'); const l = G.props.find((p) => p.kind === 'light'); ok(l, 'its flame waits'); if (l) { P.x = l.x; P.y = l.y; run(4, () => { P.hp = P.maxHp; }); ok(P.acts === 2, 'and can be taken'); P = reopen(); ok(P.acts === 2 && G.props.some((p) => p.kind === 'portal') && !G.props.some((p) => p.kind === 'light'), 'once, and the way home stays open'); } });
@@ -125,5 +125,6 @@ attempt('yard', () => { const P = hero('monk', 10, 1), g = P.gold; FT.enterYard(
 attempt('windows', () => { hero(CLASS_ORDER[4], 30, 1); for (const l of ['de', 'en']) { setLang(l); for (const w of ['menu', 'bag', 'skills', 'book']) { FT.ui.open(w); FT.ui.close(); } } });
 ok(!web.odd.length, 'broken texts on screen: ' + [...new Set(web.odd)].slice(0, 5).join(' // '));
 
+ok(!mishaps.length, 'while drawing: ' + mishaps.slice(0, 3).join(' // '));
 if (bad) { console.error(`${bad} of ${checks} checks failed`); process.exit(1); }
 console.log(`OK – ${checks} checks passed`); process.exit(0);

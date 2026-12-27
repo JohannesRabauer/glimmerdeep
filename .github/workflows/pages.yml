@@ -23,9 +23,7 @@ jobs:
           node-version: 22
       - name: Check syntax of all scripts
         run: |
-          for f in src/*.js tools/*.js tools/*.mjs tools/models/*.mjs test/*.mjs; do
-            node --check "$f"
-          done
+          node --no-warnings --experimental-vm-modules test/syntax.mjs
       - name: Run smoke tests (texts, data, dungeon generation)
         run: node test/smoke.mjs
       - name: Play the game (old saves, fights, every rune, guardians)
@@ -50,6 +48,11 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html privacy.html legal.js style.css src sounds models tools _site/
+          # scripts and style get a new address with every version, so a browser never mixes old and new files
+          v=${GITHUB_SHA::10}
+          cp -r src "_site/src-$v"
+          sed -i "s#src=\"src/main.js\"#src=\"src-$v/main.js\"#; s#href=\"style.css\"#href=\"style.css?$v\"#" _site/index.html
+          grep -q "src-$v/main.js" _site/index.html && grep -q "style.css?$v" _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -19,7 +19,7 @@ export const INK = '#0e0a16';
 const TAU = Math.PI * 2;
 
 // ---------------------------------------------------------------- colour helpers
-const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const rgb = (h) => (typeof h !== 'string' ? [200, 192, 180] : [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]); // a missing colour must never cost the whole picture
 const hex = (r, g, b) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 /** k < 1 darkens, k > 1 lightens. */
 export function shade(h, k) { const [r, g, b] = rgb(h); return k <= 1 ? hex(r * k, g * k, b * k) : hex(r + (255 - r) * (k - 1), g + (255 - g) * (k - 1), b + (255 - b) * (k - 1)); }
@@ -462,7 +462,7 @@ const TOWER = { ratmother: 0.84, knoll: 0.8, brack: 0.82, corvin: 0.82, king: 0.
 const sheets = new Map(), spare = []; let sweepT = 0;
 const FIGURE = [48, 88, 96, 112]; // room to the left, above, in all, in all
 /** How often things in the open are painted anew; a tree or a stall never changes. */
-export const KEEP = { tree: 1e9, stall: 1e9, board: 500, cart: 500, rock: 1e9, pond: 60, well: 40, way: 26, npc: 40, lantern: 26 }, THING = [96, 150, 192, 200];
+export const KEEP = { tree: 1e9, stall: 1e9, board: 500, cart: 500, rock: 1e9, pond: 60, well: 40, way: 26, npc: 15, lantern: 26 }, THING = [96, 150, 192, 200];
 export function kept(c, who, s, limit, paint, [LEFT, UP, WIDE, TALL] = FIGURE) {
   if (!stage.on || glows) return paint(c); const now = performance.now(), m = c.getTransform(), k = Math.min(8, Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)) * s); let q = sheets.get(who);
   if (now - sweepT > 2000) { sweepT = now; for (const [w, v] of sheets) if (now - v.used > 2000) { sheets.delete(w); if (spare.length < 30) spare.push(v); } }

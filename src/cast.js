@@ -58,9 +58,9 @@ export function hero(c, cls, C, o, looks, glows) {
   let clip, at; const pair = looks.wB === 1 && (cls === 'rogue' || cls === 'ninja'), bow = cls === 'rogue' && far, wand = cls === 'sorc' || (cls === 'necro' && far), scythe = cls === 'necro' && !far;
   const atk = bow ? 'shoot' : wand ? 'cast' : scythe ? 'slice2' : pair ? (o.combo % 2 ? 'stab' : 'dual') : (SWING[cls] || SWING.knight)[(o.combo || 0) % 3];
   if (o.dead != null) { clip = 'die'; at = o.dead; } else if (o.whirl != null) { clip = 'spin'; at = 0.4; } else if (o.leap) { clip = 'jump'; at = t / len('man', 'jump'); }
-  else if (o.atk > 0) { const q = bow ? 0.1 + o.atk * 0.5 : wand ? 0.12 + o.atk * 0.6 : 0.16 + o.atk * 0.62; clip = o.moving ? atk + '+run' : atk; at = o.moving ? [q, t * 1.45] : q; }
+  else if (o.atk > 0) { const q = bow ? 0.1 + o.atk * 0.5 : wand ? 0.12 + o.atk * 0.6 : 0.16 + o.atk * 0.62; clip = o.moving ? atk + '+run' : atk; at = o.moving ? [q, (o.walk ?? t) * 1.45] : q; }
   else if (o.hurt > 0) { clip = 'hit'; at = 1 - o.hurt; } else if (o.pose) { clip = o.pose; at = t / len('man', clip); }
-  else { clip = o.moving ? (cls === 'ninja' ? 'run2' : 'run') : bow && !o.calm ? 'aim' : cls === 'monk' ? 'fists' : 'idle'; at = o.moving ? t * 1.45 : t / len('man', clip); }
+  else { clip = o.moving ? (cls === 'ninja' ? 'run2' : 'run') : bow && !o.calm ? 'aim' : cls === 'monk' ? 'fists' : 'idle'; at = o.moving ? (o.walk ?? t) * 1.45 : t / len('man', clip); }
   return show(c, f, clip, at, yaw + (o.whirl != null ? o.whirl * Math.PI * 2 : 0), (o.size || 1) * GROW);
 }
 
@@ -134,7 +134,7 @@ export function creature(c, shape, col, t, o = {}, light = null) {
   if (!knows(shape)) return false; const k = CAST[shape], base = castFigure(shape, col), a = k.a, m = modelOf(k.f.m), s = (o.scale || 1) * k.s * (k.f.m === 'man' ? GROW : 1), pick = (n) => (a ? a[n] : m.clips[n] ? n : n === 'run' && m.clips.run ? 'run' : 'idle');
   if (shape === 'dummy') { const ok = show(c, base, 'T', 0, o.yaw ?? side(o.face) + 0.12 * Math.sin(t * 2), s); return ok; }
   const f = o.extra || o.grey ? alter(base, o) : base; let clip = pick('idle'), at = t / len(k.f.m, clip);
-  if (o.dead != null) { clip = pick('die'); at = o.dead; if (clip === 'idle') at = 0; } else if (o.atk > 0) { clip = o.slam && m.clips.slam ? 'slam' : pick('atk'); at = clip === 'idle' ? at : 0.1 + o.atk * 0.8; } else if (o.moving) { clip = pick('run'); at = (t / len(k.f.m, clip)) * (k.spd || 1); }
+  if (o.dead != null) { clip = pick('die'); at = o.dead; if (clip === 'idle') at = 0; } else if (o.atk > 0) { clip = o.slam && m.clips.slam ? 'slam' : pick('atk'); at = clip === 'idle' ? at : 0.1 + o.atk * 0.8; } else if (o.moving) { clip = pick('run'); at = ((o.walk ?? t) / len(k.f.m, clip)) * (k.spd || 1); }
   if (o.still) at = 0; if (k.lift && o.dead == null) { c.save(); c.translate(0, -k.lift * 39 * s); }
   const ok = show(c, f, clip, at, o.yaw ?? side(o.face), s); if (ok && light && k.g && o.dead == null) { const [y, r, q, p, z = 0.12, x = 0] = k.g, w = o.yaw ?? side(o.face), X = z * Math.sin(w) + x * Math.cos(w), Z = z * Math.cos(w) - x * Math.sin(w); light((X - Z) * 32 * s, ((X + Z) * 16 - y * 39) * s, r * s, q, p); }
   if (k.lift && o.dead == null) c.restore(); return ok;

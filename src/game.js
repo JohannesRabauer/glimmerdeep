@@ -221,7 +221,7 @@ function resume(at) {
     const e = mkEnemy0(q.t, q.x, q.y, q.el, q.ch); if (ELITE_MODS[q.mod]) { e.mod = q.mod; if (e.mod === 'swift') e.speed *= 1.35; }
     if (q.hp) e.hp = Math.max(1, Math.round(e.maxHp * q.hp)); if (q.wag) e.wag = 1; if (q.no) e.noLoot = true; if (q.nem && P.grudge) { e.nem = P.grudge; e.maxHp = q.mh || e.maxHp; e.hp = q.hp ? Math.max(1, Math.round(e.maxHp * q.hp)) : e.maxHp; } if (q.k != null) e.kLast = q.k; G.enemies.push(e);
   }
-  G.props = at.props.map((p) => ({ ...p })); for (const { x, y, ...p } of at.loot) G.pickups.push({ ...p, x, y, tx: x, ty: y, z: 0, t: 0 });
+  G.props = at.props.map((p) => ({ ...p })); for (const { x, y, ...p } of at.loot) if (p.kind !== 'item' || (p.item && RARITY[p.item.rar])) G.pickups.push({ ...p, ...(p.item ? { color: itemCol(p.item) } : {}), x, y, tx: x, ty: y, z: 0, t: 0 });
   if (map.boss) { G.boss = mkBoss(map.boss.type, map.boss.x, map.boss.y); if (at.boss === 1) G.enemies.push(G.boss); else { G.boss.dead = true; G.boss.hp = 0; G.boss.x = at.boss.x; G.boss.y = at.boss.y; leaveLight(); } }
   if (at.vigil && at.props.some((p) => p.kind === 'lamp')) { const lit = clamp(Math.floor(at.vigil) || 1, 1, 20) - 1; G.event = { kind: 'vigil', n: 20, lit, t: (lit / 20) * 26, on: lit > 0 ? 1 : 0, next: 2 }; }
   if (at.dark) { G.event = { kind: 'dark', n: at.dark.n, lit: at.dark.lit }; G.torch.fill(0); }
@@ -2225,6 +2225,7 @@ function pointTo(c, p, col = '#ffd24a') {
   c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.translate(W / 2 + x * k, H / 2 + y * k); c.rotate(a); c.translate(b, 0);
   c.beginPath(); c.moveTo(16, 0); c.lineTo(-10, -13); c.lineTo(-4, 0); c.lineTo(-10, 13); c.closePath(); c.fillStyle = col; c.strokeStyle = INK; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke(); c.fill(); c.restore();
 }
+const broken = new WeakSet();
 function draw(dt) { S.models.front = false; S.newFrame(); try { paintWorld(dt); } finally { S.models.front = true; } } // the world is seen from above, portraits and films from the front
 function paintWorld(dt) {
   if (G.eye) G.eye();
@@ -2278,7 +2279,10 @@ function paintWorld(dt) {
   for (const s of G.shots) list.push({ d: s.x + s.y, k: 5, o: s });
   for (const h of heroes()) list.push({ d: h.x + h.y, k: 6, o: h });
   list.sort((a, b) => a.d - b.d); if (look) c = look.layer('stand');
-  const one = (it, c) => {
+  const one = (it, c) => { // whatever cannot be drawn is left out; everybody else stays visible
+    if (it.o && broken.has(it.o)) return; const was = c.getTransform(); try { paintOne(it, c); } catch (e) { mishap(e, 'thing ' + it.k + ' ' + (it.o ? it.o.kind || it.o.type || it.o.cls || '' : '')); if (it.o && it.k !== 6) broken.add(it.o); c.setTransform(was); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+  };
+  const paintOne = (it, c) => {
     if (it.k === 11) return drawSprout(c, it);
     if (it.k === 0) {
       if (it.big) { const hid = heroes().some((h) => { const a = it.tx + 0.5 - h.x, b = it.ty + 0.5 - h.y; return a + b > 0 && a + b < 2.6 && Math.abs(a - b) < 1; }); it.hid = hid; c.globalAlpha = hid ? 0.5 : 1; S.drawTile(c, tiles.big, it.x - 33, it.y - S.WH - 1); c.globalAlpha = 1; return; }
@@ -2298,7 +2302,7 @@ function paintWorld(dt) {
     c.save(); c.translate(sx, sy - (G.waves.length ? lift(G.waves, o.x, o.y) : 0));
     if (it.k === 8) { drawSpike(c, o); c.restore(); return; }
     if (it.k === 9) { c.globalAlpha = 0.42 * (1 - o.t / o.dur); S.drawHero(c, o.cls, { t: G.t, moving: true, face: o.face, yaw: o.way, atk: 0.5, form: o.form, gear: o.gear }); c.globalAlpha = 1; c.restore(); return; }
-    if (it.k === 1) { if (S.KEEP[o.kind] && !o.goal) S.kept(c, o, 1, S.KEEP[o.kind], (c) => S.drawProp(c, o, G.t, G), S.THING); else S.drawProp(c, o, G.t, G); if (o.kind === 'npc' && taleOf(o.id)) S.drawTaleMark(c, G.t + o.x); if (o.id === 'oma' && goal === o) S.goalMark(c, -70, G.t); }
+    if (it.k === 1) { const alive = o.kind === 'npc' && S.people3D(); if (alive) S.gait(o, G.t); if (S.KEEP[o.kind] && !o.goal && !alive) S.kept(c, o, 1, S.KEEP[o.kind], (c) => S.drawProp(c, o, G.t, G), S.THING); else S.drawProp(c, o, G.t, G); if (o.kind === 'npc' && taleOf(o.id)) S.drawTaleMark(c, G.t + o.x); if (o.id === 'oma' && goal === o) S.goalMark(c, -70, G.t); }
     else if (it.k === 2) drawEnemy(c, o);
     else if (it.k === 3) drawMinion(c, o);
     else if (it.k === 7) drawCorpse(c, o);
@@ -2508,8 +2512,8 @@ function drawPlayer(c, px, py) {
     const sc = 1 + Math.sin(Math.min(1, (1 - lv) * 3) * Math.PI) * 0.28; c.scale(sc, sc);
   }
   const wh = P.whirl ? Math.cos((P.whirl.dur - P.whirl.t) * 37) : 1;
-  if (form === 'bone') S.drawCreature(c, 'skelly', '#fff', P.moving || P.atk > 0 ? G.t : G.t * 0.15, { scale: 1.9, face: P.face, yaw: way ? way.a : undefined, moving: P.moving, atk: P.atk > 0 ? 1 - P.atk : 0, extra: S.GIANT });
-  else S.drawHero(c, P.cls, { yaw: way ? way.a : undefined, dead: P.dead && solid ? Math.min(1, (G.rt - P.fell) / 0.8) : undefined, whirl: P.whirl ? (P.whirl.dur - P.whirl.t) * 2.6 : undefined, leap: P.leap || (P.dash && P.dash.air), hurt: P.hurtT > 0.12 ? P.hurtT * 3 : 0, slam: P.slamT > 0 ? 1 - P.slamT / 0.42 : 0, combo: P.combo, t: G.t, moving: P.moving && !P.whirl, face: P.whirl ? (Math.abs(wh) < 0.25 ? 0.25 * Math.sign(wh || 1) : wh) : P.face, atk: P.atk > 0 ? 1 - P.atk : 0, form, gear: P.equip });
+  if (form === 'bone') S.drawCreature(c, 'skelly', '#fff', P.moving || P.atk > 0 ? G.t : G.t * 0.15, { scale: 1.9, face: P.face, yaw: way ? way.a : undefined, walk: way ? way.run : undefined, moving: P.moving, atk: P.atk > 0 ? 1 - P.atk : 0, extra: S.GIANT });
+  else S.drawHero(c, P.cls, { yaw: way ? way.a : undefined, walk: way ? way.run : undefined, dead: P.dead && solid ? Math.min(1, (G.rt - P.fell) / 0.8) : undefined, whirl: P.whirl ? (P.whirl.dur - P.whirl.t) * 2.6 : undefined, leap: P.leap || (P.dash && P.dash.air), hurt: P.hurtT > 0.12 ? P.hurtT * 3 : 0, slam: P.slamT > 0 ? 1 - P.slamT / 0.42 : 0, combo: P.combo, t: G.t, moving: P.moving && !P.whirl, face: P.whirl ? (Math.abs(wh) < 0.25 ? 0.25 * Math.sign(wh || 1) : wh) : P.face, atk: P.atk > 0 ? 1 - P.atk : 0, form, gear: P.equip });
   if (lv > 0) { const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, lv * 1.5) * 0.4; S.glow(c, 0, -22, 40, '#ffc850', 0.8); c.globalAlpha = 1; c.globalCompositeOperation = op; }
   c.restore();
 }
@@ -2561,7 +2565,7 @@ function drawEnemy(c, e) {
   else { // a pack of the same kind shares four pictures, each in another phase, and whoever looks the other way is their mirror image; whoever is one of a kind has its own
     const still = e.stunT > 0 || e.sleepT > 0, n = e.hx0 == null ? -1 : Math.abs(Math.floor(e.hx0 * 7 + e.hy0 * 13)) % 4, t = still ? 0 : n < 0 ? e.t : G.t + n * 1.7;
     if (S.modelled(d.shape)) {
-      const foe = e.awake && !(e.fearT > 0) ? nearest(e) : null, q = S.gait(e, G.t, foe), since = G.t - q.hit, atk = e.state === 'wind' ? 0.45 * (1 - Math.max(0, e.st) / 0.3) : e.state === 'cwind' ? 0.28 : since < 0.4 ? 0.45 + since * 1.35 : 0, o = { scale: sc, face: e.face, yaw: q.a, moving: q.v > 0.35 && !q.push, atk: still ? 0 : atk, still };
+      const foe = e.awake && !(e.fearT > 0) ? nearest(e) : null, q = S.gait(e, G.t, foe), since = G.t - q.hit, atk = e.state === 'wind' ? 0.45 * (1 - Math.max(0, e.st) / 0.3) : e.state === 'cwind' ? 0.28 : since < 0.4 ? 0.45 + since * 1.35 : 0, o = { scale: sc, face: e.face, yaw: q.a, walk: q.run, moving: q.v > 0.35 && !q.push, atk: still ? 0 : atk, still };
       S.figure(c, d.shape, d.color, still ? 0 : e.t, o); if (e.flash > 0) { const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; c.globalAlpha = e.flash * 0.75; S.figure(c, d.shape, d.color, still ? 0 : e.t, { ...o, dark: true }); c.globalAlpha = 1; c.globalCompositeOperation = op; }
     } else { c.save(); c.scale(e.face, 1); S.kept(c, n < 0 && !still ? e : [d.shape, d.color, Math.round(sc * 9), still ? 's' : n].join(), sc * S.towerOf(d.shape), e.awake ? 26 : 60, (c) => S.drawCreature(c, d.shape, d.color, t, { scale: sc })); c.restore(); }
   }
@@ -2742,16 +2746,20 @@ function advance(dt) {
 }
 /** Online, the world has to go on while this page is in the background, where the browser stops drawing. */
 function background() { const now = performance.now(); if (now - drawnT < 200 || G.mode !== 'play' || !P) return; let dt = Math.min(0.5, (now - lastT) / 1000); lastT = now; while (dt > 0.001 && G.mode === 'play' && P) { advance(Math.min(0.05, dt)); dt -= 0.05; } }
+let beatT = 0;
+const told = new Set();
+/** One thing going wrong must not take the picture with it: it is reported once, and the game goes on. */
+function mishap(e, where) { const k = where + ': ' + ((e && e.stack) || e); if (told.size > 20 || told.has(k)) return; told.add(k); console.error('Glimmerdeep, ' + k); }
 function frame(now) {
   requestAnimationFrame(frame);
-  // a 144 Hz screen gets every second picture: twice the work would show nothing new. Behind an open menu, or while another window is being used, half as many will do
-  G.slow = G.mode === 'play' && !!P && !ui.film() && (ui.blocking() || !document.hasFocus()); if (now - lastT < (G.slow ? 30 : 9.5) && now >= lastT) return;
+  // every picture the screen can show, up to about 165 in a second. Behind an open menu, or while another window is being used, a few will do; whoever wants to spare the battery gets 60
+  G.slow = G.mode === 'play' && !!P && !ui.film() && (ui.blocking() || !document.hasFocus()); G.beat?.(now - beatT); beatT = now; if (now - lastT < (G.slow ? 30 : G.settings.calm ? 14 : 4.8) && now >= lastT) return;
   const dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; drawnT = performance.now(); G.rt += dt;
   pollPads(dt); setMusic(tune());
   if (G.mode !== 'play' || !P) return;
-  advance(dt); if (G.mode !== 'play' || !P) return;
+  try { advance(dt); } catch (e) { mishap(e, 'step'); } if (G.mode !== 'play' || !P) return;
   G.trauma = Math.max(0, G.trauma - dt * 1.7); { const q = Math.exp(-11 * dt); G.kick.x *= q; G.kick.y *= q; G.punch *= Math.exp(-9 * dt); }
-  if (!ui.film()) draw(dt); ui.hud(G, P, mate);
+  if (!ui.film()) try { draw(dt); } catch (e) { mishap(e, 'picture'); } ui.hud(G, P, mate);
 }
 export function boot() {
   cvs = document.getElementById('game'); ctx = cvs.getContext('2d');

@@ -202,7 +202,7 @@ export const UI = {
   louder: ['Lauter', 'Louder'],
   diff: ['Schwierigkeit', 'Difficulty'],
   gfx: ['Grafik', 'Graphics'], gfx_auto: ['Automatisch', 'Automatic'], gfx_high: ['Hoch', 'High'], gfx_lite: ['Sparsam', 'Light'], gfx_off: ['Einfach', 'Simple'],
-  shake: ['Beben und Vibration', 'Shaking and vibration'],
+  shake: ['Beben und Vibration', 'Shaking and vibration'], calm: ['Akku schonen (60 Bilder/s)', 'Save battery (60 fps)'],
   fullscreen: ['Vollbild', 'Fullscreen'],
   totitle: ['Zum Titelbild', 'Back to title'],
   on: ['An', 'On'], off: ['Aus', 'Off'],

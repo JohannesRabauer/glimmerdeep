@@ -76,6 +76,6 @@
 <div id="sleep" class="overlay" hidden></div>
 <div id="minigame" class="overlay" hidden></div>
 
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/main.js" onerror="if (!/[?&]fresh/.test(location.search)) location.replace('?fresh=' + Date.now())"></script>
 </body>
 </html>

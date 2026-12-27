@@ -33,7 +33,7 @@ void main(){ if (ink.a > 0.) { f = vec4(ink.rgb, 1.)*ink.a; return; }
 function start() {
   if (gl || broken) return !!gl;
   try {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 512; gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true, powerPreference: 'high-performance' }); if (!gl) throw 0;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1024; gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true, powerPreference: 'high-performance' }); if (!gl) throw 0;
     const sh = (t, s) => { const q = gl.createShader(t); gl.shaderSource(q, s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) { console.error('model shader: ' + gl.getShaderInfoLog(q)); throw 0; } return q; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error('model shader: ' + gl.getProgramInfoLog(prog)); throw 0; }
     U = Object.fromEntries(['B', 'D', 'K', 'V', 'line', 'tint', 'ink', 'ghost', 'world', 'grit'].map((n) => [n, gl.getUniformLocation(prog, n)])); gl.useProgram(prog); gl.enable(gl.DEPTH_TEST);
@@ -45,26 +45,27 @@ export async function loadModels(base = '') {
   if (broken || models.ready || !start()) return false;
   try {
     await Promise.all(['people', 'beasts', 'things'].map(async (n) => {
-      const r = await fetch(base + 'models/' + n + '.bin'); if (!r.ok) throw new Error(n); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), l = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))), at = 4 + l;
+      const r = await fetch(base + 'models/' + n + '.bin?' + EDITION); if (!r.ok) throw new Error(n); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), l = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))), at = 4 + l;
       const S = { bin: b, at, buf: null }; sets[n] = S; for (const [k, m] of Object.entries(head)) { m.S = S; for (const c of Object.values(m.clips)) c.m = new Int16Array(b, at + c.at, c.n * m.bones * 12); book[k] = m; }
     }));
     models.ready = true;
   } catch (e) { models.ready = false; console.warn('models: ' + e.message); } return models.ready;
 }
-const book = {}; export const modelOf = (name) => book[name];
+const EDITION = import.meta.url.split('/').at(-2), book = {}; export const modelOf = (name) => book[name]; // the folder of the scripts is named after the version when the game is published
 export const has = (name) => models.ready && !models.off && !!book[name];
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const pal = new Float32Array(180 * 4), dyes = new Float32Array(32 * 4), ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 /** Bones of model m at a point (0..1) of a clip. 'slice+run': the arms do the one while the legs do the other. */
-const both = new Float32Array(64 * 12);
+const both = new Float32Array(64 * 12), prior = new Float32Array(64 * 12);
 function bones(m, clip, at) {
   const two = clip.indexOf('+'); if (two > 0) {
     const [a, b] = Array.isArray(at) ? at : [at, at]; bones(m, clip.slice(0, two), a); both.set(pal.subarray(0, m.bones * 12)); bones(m, clip.slice(two + 1), b); m.legs ||= m.names.map((n) => (/leg|foot|toes|root/.test(n) ? 1 : n === 'hips' ? 2 : 0)); const h = m.legs.indexOf(2) * 12, lift = pal[h + 7] - both[h + 7];
     for (let i = 0; i < m.bones; i++) if (m.legs[i] !== 1) { const o = i * 12; for (let e = 0; e < 12; e++) pal[o + e] = both[o + e]; pal[o + 7] += lift; } return;
   }
   const c = m.clips[clip]; if (!c) { for (let b = 0; b < Math.max(1, m.bones); b++) pal.set(ID, b * 12); return; }
-  const f = c.loop ? (((at % 1) + 1) % 1) * c.n : Math.max(0, Math.min(1, at)) * (c.n - 1), i = Math.floor(f) % c.n, k = c.loop ? (i + 1) % c.n : Math.min(c.n - 1, i + 1), t = f - Math.floor(f), L = m.bones * 12, a = i * L, b = k * L, q = m.q; for (let e = 0; e < L; e++) pal[e] = (c.m[a + e] * (1 - t) + c.m[b + e] * t) * q;
+  const f = c.loop ? (((at % 1) + 1) % 1) * c.n : Math.max(0, Math.min(1, at)) * (c.n - 1), i = Math.floor(f) % c.n, on = (j) => (c.loop ? (j + c.n) % c.n : Math.max(0, Math.min(c.n - 1, j))), t = f - Math.floor(f), L = m.bones * 12, z = on(i - 1) * L, a = i * L, b = on(i + 1) * L, d = on(i + 2) * L, q = m.q / 2, t2 = t * t, t3 = t2 * t, w0 = (2 * t2 - t - t3) * q, w1 = (2 - 5 * t2 + 3 * t3) * q, w2 = (t + 4 * t2 - 3 * t3) * q, w3 = (t3 - t2) * q; // a round curve through the poses, not a bent line
+  for (let e = 0; e < L; e++) pal[e] = c.m[z + e] * w0 + c.m[a + e] * w1 + c.m[b + e] * w2 + c.m[d + e] * w3;
 }
 /**
  * Other proportions on the same movements: every bone gets longer or thicker in the resting figure, and whatever hangs on it moves along.
@@ -97,13 +98,14 @@ function bind(S) {
   const d = new Uint8Array(S.bin, S.at); S.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, S.buf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); S.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, S.idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d, gl.STATIC_DRAW);
 }
 /** Paints the model into the corner of the hidden canvas. Returns [w, h, x, y]: size of the picture and where the feet are in it, in picture points. */
-function paint(fig, clip, at, yaw, size, k, front) {
+function paint(fig, clip, at, yaw, size, k, front, from = null, mixed = 1, seat = null) {
   const m = book[fig.m], el = front ? 0.2 : Math.PI / 6, cy = Math.cos(yaw), sy = Math.sin(yaw), se = Math.sin(el), ce = Math.cos(el);
   // right, up and towards the viewer, already turned with the figure
   const turn = (x, y, z) => [x * cy - z * sy, y, x * sy + z * cy], vx = turn(H, 0, -H), vy = turn(-H * se, ce, -H * se), vz = turn(H * ce, se, H * ce), st = fig.stretch || [1, 1, 1];
-  bones(m, clip, at); reshape(m, fig.build); const [x0, x1, y0, y1] = extent(m, fig.parts, vx, vy), z = TILE * size * k, sx = st[0], pad = 2.5; let w = Math.ceil((x1 - x0) * z * sx + pad * 2), h = Math.ceil((y1 - y0) * z * st[1] + pad * 2); if (!(w > 0 && h > 0)) return null;
-  const cv = gl.canvas; if (w > 2048 || h > 2048) return null; if (w > cv.width || h > cv.height) { cv.width = Math.max(cv.width, Math.ceil(w / 256) * 256); cv.height = Math.max(cv.height, Math.ceil(h / 256) * 256); }
-  gl.viewport(0, cv.height - h, w, h); gl.scissor(0, cv.height - h, w, h); gl.enable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (from) { bones(m, from[0], from[1]); prior.set(pal.subarray(0, m.bones * 12)); } bones(m, clip, at); if (from) for (let e = 0, L = m.bones * 12; e < L; e++) pal[e] = prior[e] + (pal[e] - prior[e]) * mixed;
+  reshape(m, fig.build); const [x0, x1, y0, y1] = extent(m, fig.parts, vx, vy), z = TILE * size * k, sx = st[0], pad = 2.5; let w = Math.ceil((x1 - x0) * z * sx + pad * 2), h = Math.ceil((y1 - y0) * z * st[1] + pad * 2); if (!(w > 0 && h > 0)) return null;
+  const cv = gl.canvas; if (w > 2048 || h > 2048) return null; const [sx0, sy0] = seat ? seat(w, h) || [-1, 0] : [0, 0]; if (sx0 < 0) return null; if (w > cv.width || h > cv.height) { cv.width = Math.max(cv.width, Math.ceil(w / 256) * 256); cv.height = Math.max(cv.height, Math.ceil(h / 256) * 256); }
+  gl.viewport(sx0, cv.height - h - sy0, w, h); gl.scissor(sx0, cv.height - h - sy0, w, h); gl.enable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   const X = (2 * z * sx) / w, Y = (2 * z * st[1]) / h, ox = (2 * (pad - x0 * z * sx)) / w - 1, oy = (2 * (pad - y0 * z * st[1])) / h - 1, Z = -0.12;
   gl.uniformMatrix4fv(U.V, false, [vx[0] * X, vy[0] * Y, vz[0] * Z, 0, vx[1] * X, vy[1] * Y, vz[1] * Z, 0, vx[2] * X, vy[2] * Y, vz[2] * Z, 0, ox, oy, 0, 1]);
   bind(m.S); gl.uniform4fv(U.B, pal.subarray(0, Math.max(1, m.bones) * 12)); const T = fig.tint ? [...hex(fig.tint), (fig.tintA ?? 1) + (fig.cold ? 2 : 0)] : [1, 1, 1, 0]; gl.uniform4f(U.tint, ...T); gl.uniform1f(U.ghost, fig.ghost ?? 1); gl.uniform1f(U.grit, fig.grit || 0); gl.uniform1f(U.world, front ? 0 : fig.dim ? -fig.dim : 1);
@@ -118,26 +120,48 @@ const PAGE = 2048, PAGES = typeof navigator !== 'undefined' && /Android|iPhone|i
 function place(w, h) {
   if (page >= 0 && px + w > PAGE) { px = 0; py += ph + 1; ph = 0; }
   if (page < 0 || py + h > PAGE) { // the next sheet; if there are enough of them, the oldest one is wiped
-    page = (page + 1) % PAGES; let p = pages[page]; if (!p) { p = pages[page] = { c: document.createElement('canvas').getContext('2d'), keys: [] }; p.c.canvas.width = p.c.canvas.height = PAGE; } else { p.c.clearRect(0, 0, PAGE, PAGE); for (const k of p.keys) cells.delete(k); for (const [k, q] of latest) if (q.p === p) latest.delete(k); p.keys = []; } px = py = ph = 0;
+    page = (page + 1) % PAGES; let p = pages[page]; if (!p) { p = pages[page] = { c: document.createElement('canvas').getContext('2d'), keys: [], wiped: 0 }; p.c.canvas.width = p.c.canvas.height = PAGE; } else { p.wiped++; p.c.clearRect(0, 0, PAGE, PAGE); for (const k of p.keys) cells.delete(k); for (const [k, q] of latest) if (q.p === p) latest.delete(k); p.keys = []; } px = py = ph = 0;
   }
   const x = px; px += w + 1; ph = Math.max(ph, h); return [pages[page], x, py];
 }
-const forget = () => { cells.clear(); latest.clear(); for (const p of pages) { p.c.clearRect(0, 0, PAGE, PAGE); p.keys = []; } px = py = ph = 0; };
+const forget = () => { cells.clear(); latest.clear(); for (const p of pages) { p.wiped++; p.c.clearRect(0, 0, PAGE, PAGE); p.keys = []; } px = py = ph = 0; };
 /** How long new pictures may take within one frame, in milliseconds. After that everybody keeps the last one for a moment; nobody sees that in a crowd. */
-const BUDGET = 4; let spent = 0; export const newFrame = () => { spent = 0; };
+const BUDGET = 3.5; let spent = 0, actor = null, crowd = 0, rate = 60, slowness = 0.2;
+/** A new picture of the world. The more figures there are, and the longer one takes on this machine, the fewer poses a second everybody gets; the heroes always get all of them. */
+const wishes = [];
+/** Paints everybody who has moved, side by side on one sheet, and fetches it in one go: every single fetch would make the browser wait for the graphics card. They are seen in the next picture, a hundredth of a second later. */
+function grant() {
+  if (!wishes.length || !gl || !models.ready) { wishes.length = 0; return; } const t0 = performance.now(), W = gl.canvas.width, H = gl.canvas.height; let x = 0, y = 0, row = 0, wide = 0, lot = [], n = 0;
+  const seat = (w, h) => { if (w > W || h > H) return null; if (x + w > W) { x = 0; y += row + 1; row = 0; } if (y + h > H) fetchAll(); const at = [x, y]; x += w + 1; row = Math.max(row, h); wide = Math.max(wide, x); last = at; return at; }; let last = null;
+  const fetchAll = () => { if (lot.length) { const w = Math.min(W, wide), h = Math.min(H, y + row), [p, px, py] = place(w, h); p.c.drawImage(gl.canvas, 0, 0, w, h, px, py, w, h); for (const [o, at, r] of lot) { const q = { p, x: px + at[0], y: py + at[1], r, wiped: p.wiped }; if (o.key) { p.keys.push(o.key); cells.set(o.key, q); } latest.set(o.who, q); if (o.A.who === o.who) { o.A.q = q; o.A.waits = 0; } } } lot = []; x = y = row = wide = 0; };
+  wishes.sort((a, b) => (b.A.vip ? 1e3 : b.A.waits || 0) - (a.A.vip ? 1e3 : a.A.waits || 0));
+  for (const o of wishes) { if (!o.A.vip && performance.now() - t0 > BUDGET) { models.late++; o.A.waits = (o.A.waits || 0) + 1; continue; } const r = paint(o.fig, o.clip, o.now, o.yaw, o.size, o.k, false, o.from, o.mixed, seat); if (r) { lot.push([o, last, r]); n++; } }
+  fetchAll(); wishes.length = 0; if (n) { const d = performance.now() - t0; models.made += n; models.ms += d; slowness += (Math.min(3, d / n) - slowness) * 0.05; }
+}
+export const newFrame = () => { grant(); rate = crowd > 34 || slowness > 0.7 ? 30 : crowd > 16 || slowness > 0.4 ? 42 : 60; spent = crowd = 0; actor = null; };
 /**
  * Draws a figure with its feet at the origin of c. fig: {id, m: model, parts, dye: {part: {field: '#colour'}}, tint, ghost, stretch}; at: 0..1 within the clip; yaw: where it looks; size: how large.
- * steps: into how many pictures the clip is divided.
+ * steps: into how many pictures the clip is divided; otherwise as many as the eye can use. Whoever was announced by gait() slides from one movement into the next, and keeps its own last picture.
  */
 export function show(c, fig, clip, at, yaw = 0.8, size = 1, steps = 0) {
-  if (!has(fig.m)) return false; const m = book[fig.m], mix = clip.split('+'), cl = m.clips[mix[0]], c2 = mix[1] && m.clips[mix[1]], front = models.front, [ta, tb] = Array.isArray(at) ? at : [at, 0], t = c.getTransform(), kk = Math.hypot(t.b, t.d) || Math.hypot(t.a, t.c), k = Math.max(0.5, Math.min(6, Math.round(kk * 4) / 4)), n = cl ? steps || cl.n : 1, st = !cl ? 0 : cl.loop ? Math.floor((((ta % 1) + 1) % 1) * n) : Math.round(Math.max(0, Math.min(1, ta)) * (n - 1)), s2 = c2 ? Math.floor((((tb % 1) + 1) % 1) * c2.n) : 0;
-  const D = 24, dir = ((Math.round((yaw / (Math.PI * 2)) * D) % D) + D) % D, who = fig.id + '|' + k + '|' + size.toFixed(2) + (front ? 'f' : ''), key = who + '|' + clip + st + (c2 ? '/' + s2 : '') + '|' + dir; let q = cells.get(key);
-  if (q) models.hits++; else if (!front && spent > BUDGET && (q = latest.get(who))) models.late++;
-  else {
-    const t0 = performance.now(), a1 = cl ? (cl.loop ? st / n : st / Math.max(1, n - 1)) : 0, r = paint(fig, clip, c2 ? [a1, s2 / c2.n] : a1, (dir / D) * Math.PI * 2, size, k, front); if (!r) return false; models.made++;
-    const [w, h] = r, [p, x, y] = place(w, h); p.c.drawImage(gl.canvas, 0, 0, w, h, x, y, w, h); p.keys.push(key); q = { p, x, y, r }; cells.set(key, q); const d = performance.now() - t0; spent += d; models.ms += d;
+  if (!has(fig.m)) return false; const m = book[fig.m], mix = clip.split('+'), cl = m.clips[mix[0]], c2 = mix[1] && m.clips[mix[1]], front = models.front, [ta, tb] = Array.isArray(at) ? at : [at, 0], t = c.getTransform(), kk = Math.hypot(t.b, t.d) || Math.hypot(t.a, t.c), k = Math.max(0.5, Math.min(6, Math.round(kk * 4) / 4));
+  let A = front ? null : actor; const who = fig.id + '|' + k + '|' + size.toFixed(2) + (front ? 'f' : ''), put = (q) => { const [w, h, x, y] = q.r; c.drawImage(q.p.c.canvas, q.x, q.y, w, h, -x / k, -y / k, w / k, h / k); return true; }, good = (q) => q && q.wiped === q.p.wiped;
+  if (A && A.shown === A.t && A.who === who && good(A.q)) return put(A.q); // the same body once more, for the white flash of a hit
+  if (A && A.shown === A.t && A.who !== who) A = null;
+  const pace = A && A.vip ? 120 : front ? 60 : rate, many = (q) => (steps || Math.max(q.n, Math.round(q.d * (q.loop && q.d > 1.4 ? Math.min(30, pace) : pace)))), turn = (q, n, v) => (q.loop ? Math.floor((((v % 1) + 1) % 1) * n) : Math.round(Math.max(0, Math.min(1, v)) * (n - 1)));
+  const n = cl ? many(cl) : 1, st = cl ? turn(cl, n, ta) : 0, n2 = c2 ? many(c2) : 1, s2 = c2 ? turn(c2, n2, tb) : 0, D = A && A.vip ? 120 : 48, dir = ((Math.round((yaw / (Math.PI * 2)) * D) % D) + D) % D, a1 = cl ? (cl.loop ? st / n : st / Math.max(1, n - 1)) : 0, now = c2 ? [a1, s2 / n2] : a1;
+  let from = null, mixed = 1; if (A) {
+    if (A.m === fig.m && A.clip && A.clip !== clip) { A.from = [A.clip, A.at]; A.since = A.t; A.soft = !cl || cl.loop ? 0.15 : 0.07; } else if (A.m !== fig.m) A.from = null;
+    if (A.from) { mixed = (A.t - A.since) / A.soft; if (mixed >= 1 || mixed < 0) A.from = null; else { mixed = mixed * mixed * (3 - 2 * mixed); from = A.from; } } A.m = fig.m; A.clip = clip; A.at = now;
   }
-  latest.set(who, q); const [w, h, x, y] = q.r; c.drawImage(q.p.c.canvas, q.x, q.y, w, h, -x / k, -y / k, w / k, h / k); return true;
+  const key = who + '|' + clip + st + '.' + n + (c2 ? '/' + s2 : '') + '|' + dir + '.' + D; let q = from ? null : cells.get(key); if (!front) crowd++;
+  if (A && A.who === who && good(A.q) && (!q || (pages.length === PAGES && q.p === pages[(page + 1) % PAGES]))) { wishes.push({ A, who, key: from ? null : key, fig, clip, now, yaw: (dir / D) * Math.PI * 2, size, k, from, mixed }); A.shown = A.t; return put(q || A.q); } // also when the sheet it is on will be wiped next
+  if (q) models.hits++; else if (!front && !(A && A.vip) && spent > (A && A.waits > 2 ? BUDGET * 2.5 : BUDGET) && (q = A && A.who === who && good(A.q) ? A.q : latest.get(who))) { models.late++; if (A) A.waits = (A.waits || 0) + 1; }
+  else {
+    const t0 = performance.now(), r = paint(fig, clip, now, (dir / D) * Math.PI * 2, size, k, front, from, mixed); if (!r) return false; models.made++; if (A) A.waits = 0;
+    const [w, h] = r, [p, x, y] = place(w, h); p.c.drawImage(gl.canvas, 0, 0, w, h, x, y, w, h); q = { p, x, y, r, wiped: p.wiped }; if (!from) { p.keys.push(key); cells.set(key, q); } const d = performance.now() - t0; spent += d; models.ms += d; slowness += (Math.min(3, d) - slowness) * 0.02;
+  }
+  latest.set(who, q); if (A) { A.q = q; A.who = who; A.shown = A.t; } return put(q);
 }
 /** Where a point fixed to a bone is right now, in the same measure as show() draws: for lights and trails. */
 export function spot(fig, clip, at, yaw, size, bone, x, y, z) {
@@ -147,13 +171,13 @@ export function spot(fig, clip, at, yaw, size, bone, x, y, z) {
 /** What a body does, read from what it did since the last picture: turns towards where it walks (or to a target, when it stands), and swings when its game says so. */
 const gaits = new WeakMap();
 export function gait(o, now, target, want) {
-  let g = gaits.get(o); if (!g) { g = { x: o.x, y: o.y, t: now, a: o.face < 0 ? -Math.PI / 2 : Math.PI / 2, v: 0, cd: 0, hit: -9 }; if (target) g.a = Math.atan2(target.x - o.x, target.y - o.y); gaits.set(o, g); }
+  let g = gaits.get(o); if (!g) { g = { x: o.x, y: o.y, t: now, a: o.face < 0 ? -Math.PI / 2 : Math.PI / 2, v: 0, run: Math.abs(o.x * 7.3 + o.y * 13.7) % 9, cd: 0, hit: -9, vip: !!(o.equip || o.boss) }; if (target) g.a = Math.atan2(target.x - o.x, target.y - o.y); gaits.set(o, g); }
   const dt = now - g.t; if (dt > 0) {
-    const dx = o.x - g.x, dy = o.y - g.y, d = Math.hypot(dx, dy); g.v += ((d > 2 ? 0 : d / dt) - g.v) * Math.min(1, dt * 12); g.x = o.x; g.y = o.y; g.t = now;
+    const dx = o.x - g.x, dy = o.y - g.y, d = Math.hypot(dx, dy); g.v += ((d > 2 ? 0 : d / dt) - g.v) * Math.min(1, dt * 12); g.x = o.x; g.y = o.y; g.t = now; g.run += dt * Math.max(0.45, Math.min(1.5, g.v / (o.speed || (o.def && o.def.speed) || 3.8))); // whoever is slowed down also steps more slowly
     const pushed = Math.abs(o.kx || 0) + Math.abs(o.ky || 0) > 1.5, to = want != null ? want : pushed ? null : g.v > 0.5 && d > 1e-5 && d < 2 ? Math.atan2(dx, dy) : target ? Math.atan2(target.x - o.x, target.y - o.y) : null;
     if (to != null) { let q = (to - g.a) % (Math.PI * 2); if (q > Math.PI) q -= Math.PI * 2; if (q < -Math.PI) q += Math.PI * 2; g.a += q * Math.min(1, dt * 14); }
     if (o.cd > g.cd + 0.4) g.hit = now; g.cd = o.cd || 0; g.push = pushed;
-  } return g;
+  } actor = g; return g;
 }
 /** Which way somebody looks on the ground: from a direction in the world (tiles). */
 export const heading = (dx, dy) => Math.atan2(dx, dy);

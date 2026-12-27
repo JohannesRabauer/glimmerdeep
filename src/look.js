@@ -102,7 +102,7 @@ function pass(name, out, uni, tx, count = 0) {
 }
 const draw = (count) => (count ? gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count) : gl.drawArrays(gl.TRIANGLES, 0, 3));
 let prof = null;
-const lin = (h, k = 1) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.pow(v / 255, 2.2) * k); };
+const lin = (h, k = 1) => { const n = parseInt((h || '#c8c0b4').slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.pow(v / 255, 2.2) * k); };
 const mute = (c, s) => { const m = (c[0] + c[1] + c[2]) / 3; return c.map((v) => m + (v - m) * s); };
 
 // ---------------------------------------------------------------- what the game calls while it draws
@@ -209,13 +209,15 @@ const painter = {
 // ---------------------------------------------------------------- how much of it this machine can do
 /** Automatic: starts high on computers and light on phones, then watches the clock. First fewer pixels, then the light version, then the plain picture. */
 const STEPS = [['high', 1.9], ['high', 1.3], ['high', 0.9], ['lite', 0.9], ['lite', 0.55], ['off', 1]], FULL = { high: 3.7, lite: 0.9 }; // million pixels
+let goal = 16.7, beat = []; /** The game tells every beat of the screen, so we know how smooth this screen can be. */
+export function heartbeat(d) { if (d > 2 && d < 60) { beat.push(d); if (beat.length > 90) { goal = Math.max(6, Math.min(17, beat.sort((a, b) => a - b)[30])); beat = []; } } }
 let step = 0, home = null, lastT = 0, sum = 0, cnt = 0, before = 0, rest = 90, hold = false, chosen = '';
 function off() { if (G.look) { G.look = null; stage.on = null; } if (cv) cv.style.display = 'none'; }
 function pace(t) {
   const d = t - lastT; lastT = t; if (d > 250 || d <= 0) return; dtNow = Math.min(0.05, d / 1000); if (!G.look || hold || document.hidden) return; if (G.slow) { sum = cnt = 0; rest = Math.max(rest, 10); return; } if (rest > 0) { rest--; return; }
   sum += d; if (++cnt < 80) return; const ms = sum / cnt; sum = cnt = 0;
   if (before) { if (ms > before * 0.93) { step--; hold = true; } before = 0; if (hold) { rest = 60; return; } } // fewer pixels did not help, so the picture was not to blame
-  if (ms > 20.5 && step < STEPS.length - 1 && (step < STEPS.length - 2 || ms > 40)) { before = ms; step++; rest = 60; }
+  if (ms > (step < 2 && !G.settings.calm ? Math.max(goal, 8.3) * 1.45 : 20.5) && step < STEPS.length - 1 && (step < STEPS.length - 2 || ms > 40)) { before = ms; step++; rest = 60; } // a fast screen may cost a few pixels, but never the light
 }
 /** Called at the start of every frame: picks the painter, or none. */
 const styleOf = (m) => (m.wild || m.town ? -1 : Math.floor((Math.max(1, G.floor) - 1) / 9) % 5);
