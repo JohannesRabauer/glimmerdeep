@@ -266,8 +266,10 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; back
 .slots { display: flex; flex-direction: column; gap: 12px; width: min(620px, 100%); }
 .save { display: flex; align-items: center; gap: 14px; text-align: left; padding: 10px 16px 10px 10px; background: linear-gradient(var(--panel2), var(--panel)); border: 1px solid var(--ink); border-left: 5px solid var(--rc, #3d3226); border-radius: 6px; box-shadow: 0 0 0 1px var(--edge), 0 10px 22px rgba(0, 0, 0, 0.6); }
 .save canvas { width: 76px; height: 76px; flex: none; } .save > div:not(.sbtn) { flex: 1; min-width: 0; } .save small { color: var(--dim); font-weight: 600; } .save b { display: block; font-family: var(--display); letter-spacing: 0.03em; } .save p { margin: 4px 0 0; font-size: 14px; color: #cfc4b6; }
-.save.none { min-height: 92px; padding-left: 18px; opacity: 0.85; } .sbtn { display: flex; flex-direction: column; gap: 8px; align-items: stretch; } .sets { width: min(540px, 100%); text-align: left; }
-.flames { display: inline-flex; gap: 5px; margin-top: 4px; } .flames i { width: 9px; height: 13px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: #2a2430; } .flames i.on { background: var(--f); box-shadow: 0 0 8px var(--f); }
+.sbtn { display: flex; flex-direction: column; gap: 8px; align-items: stretch; } .sets { width: min(540px, 100%); text-align: left; }
+.flames { display: flex; gap: 5px; margin-top: 4px; } .flames i { width: 9px; height: 13px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: #2a2430; } .flames i.on { background: var(--f); box-shadow: 0 0 8px var(--f); }
+.namebox { display: flex; align-items: center; gap: 8px; min-width: 0; } .namebox input { flex: 1 1 auto; min-width: 0; } .namebox .btn { flex: none; } .save .namebox { margin-bottom: 4px; }
+.pen { min-width: 36px; min-height: 32px; padding: 0 6px; font-size: 15px; color: var(--gold); background: none; border: 0; border-radius: 6px; vertical-align: middle; } .pen:hover, .pen:focus-visible { background: rgba(232, 176, 74, 0.18); } .save .seen { margin: 0; color: var(--dim); font-size: 12px; }
 .langs { position: absolute !important; right: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; gap: 8px; }
 .credits { font-size: 12px; color: var(--dim); max-width: 420px; }
 .choose { margin: 36px 0 0; font-size: clamp(18px, 4.4vw, 28px); color: var(--gold); text-transform: uppercase; }

@@ -17,7 +17,8 @@ const RATE = 1 / 15, AROUND = 19, WAIT = 60, own = Object.hasOwn;
 
 // ------------------------------------------------------------------ what comes from outside
 const int = (v, a, b, d = a) => (Number.isFinite(v) ? Math.max(a, Math.min(b, Math.round(v))) : d);
-export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+export const NAME_MAX = 16;
+export const cleanName = (s) => [...String(typeof s === 'string' ? s : '').normalize('NFC').replace(/[^\p{L}\p{N} _.'-]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim();
 /** An item as the game would have made it, or null. */
 export function cleanItem(it) {
   if (!it || typeof it !== 'object' || !SLOTS.includes(it.slot) || typeof it.id !== 'string' || !/^[\w-]{1,30}$/.test(it.id)) return null;
@@ -124,7 +125,7 @@ export function syncer(K) {
   const bits = (a) => { let s = ''; for (let i = 0; i < a.length; i += 8) { let b = 0; for (let j = 0; j < 8; j++) if (a[i + j]) b |= 1 << j; s += String.fromCharCode(b); } return btoa(s); };
   const world = () => { const o = {}; for (const k of WORLD) o[k] = K.lead[k]; return o; };
   const secret = (h) => { const o = {}; for (const k of PRIVATE) o[k] = h[k]; return o; };
-  const face = (h) => ({ nr: h.nr || 0, name: h.name || '', cls: h.cls, level: h.level, equip: h.equip, maxHp: h.maxHp, maxRes: h.maxRes, lost: h.net && !h.net.line ? 1 : 0, box: h.box ? tidy(h.box) : null, buffs: h.buffs.map((b) => { const o = {}; for (const k in b) if (k !== 't' && k !== 'got' && typeof b[k] !== 'object' && typeof b[k] !== 'function') o[k] = tidy(b[k]); o.end = Math.round((G.t + b.t) * 2) / 2; return o; }) });
+  const face = (h) => ({ nr: h.nr || 0, name: h.tag || h.name || '', cls: h.cls, level: h.level, equip: h.equip, maxHp: h.maxHp, maxRes: h.maxRes, lost: h.net && !h.net.line ? 1 : 0, box: h.box ? tidy(h.box) : null, buffs: h.buffs.map((b) => { const o = {}; for (const k in b) if (k !== 't' && k !== 'got' && typeof b[k] !== 'object' && typeof b[k] !== 'function') o[k] = tidy(b[k]); o.end = Math.round((G.t + b.t) * 2) / 2; return o; }) });
   const place = (h) => { const o = { nr: h.nr || 0, x: num(h.x), y: num(h.y), hp: h.hp, res: h.res, dead: !!h.dead }; return o; };
   const globals = () => ({ hold: S.hold ? 1 : 0, ink: G.ink > 0 ? Math.round((G.t + G.ink) * 2) / 2 : 0, lights: G.lights, ev: G.event ? { kind: G.event.kind, n: G.event.n, lit: G.event.lit || 0, end: G.event.end, speed: G.event.speed } : null, dps: G.map && G.map.yard && G.yard ? G.yard.dps : 0, way: G.way ?? 0 });
 
@@ -176,7 +177,7 @@ export function syncer(K) {
     };
   }
   function arrive(c, key, line, name) {
-    const h = K.runtime(Object.assign(K.newHero(c.cls), c)); h.guest = true; h.nr = [1, 2, 3].find((n) => !K.crew.some((o) => o.nr === n)); h.name = name;
+    const h = K.runtime(Object.assign(K.newHero(c.cls), c)); h.guest = true; h.nr = [1, 2, 3].find((n) => !K.crew.some((o) => o.nr === n)); h.tag = name;
     h.net = { line, key, tp: 0, seq: 0, x: 0, y: 0, auto: 1, atk: null, out: [], gone: [], cbs: new Map(), lostT: 0 }; h.aim = 'net'; K.sharing(h, false); K.crew = [...K.crew, h];
     as(h, () => { K.fillSlots(); K.recalc(); h.hp = h.maxHp; h.res = h.maxRes; K.beside(h, K.lead); }); G.enemies.forEach(K.toughen); return h;
   }
@@ -229,7 +230,7 @@ export function syncer(K) {
   /** The code stays the same when the page is loaded again, so guests find their way back; closing the room ends it. */
   const roomCode = () => { try { const c = net.readCode(sessionStorage.getItem('gd-room')) || net.makeCode(); sessionStorage.setItem('gd-room', c); return c; } catch { return net.makeCode(); } };
   S.open = async (name) => {
-    if (S.on || K.mate || !K.lead) return; S.role = 'host'; S.code = roomCode(); out.clear(); S.up = null; S.why = ''; S.hold = false; S.holdT = 0; map = G.map; epoch = 1; shadows = {}; publicOf = new Map(); heard = glob = ''; notes = []; soon = []; down = null; K.lead.nr = 0; K.lead.name = cleanName(name); sweep();
+    if (S.on || K.mate || !K.lead) return; S.role = 'host'; S.code = roomCode(); out.clear(); S.up = null; S.why = ''; S.hold = false; S.holdT = 0; map = G.map; epoch = 1; shadows = {}; publicOf = new Map(); heard = glob = ''; notes = []; soon = []; down = null; K.lead.nr = 0; K.lead.tag = cleanName(name); sweep();
     for (const key in LISTS) changes(key); stopPulse = S.net.pulse(K.background); K.changed();
     try { const r = await S.net.openRoom(S.code, greet, (up) => { S.up = up; K.changed(); }); if (!S.host) r.close(); else room = r; } catch (e) { console.warn('room', e); S.up = false; S.why = 'relay'; K.changed(); }
   };
@@ -242,9 +243,9 @@ export function syncer(K) {
   };
   S.close = () => {
     if (S.guest) return quit(); if (!S.host) return; for (const h of guests()) { const l = h.net.line; h.net.line = null; if (l) l.close({ k: 'no', why: 'closed' }); K.gone(h); }
-    try { sessionStorage.removeItem('gd-room'); } catch { /* was never kept */ } if (room) room.close(); room = null; if (stopPulse) stopPulse(); stopPulse = null; S.role = null; S.hold = false; S.code = ''; mixed.on = false; soon = []; K.lead.nr = undefined; K.changed();
+    try { sessionStorage.removeItem('gd-room'); } catch { /* was never kept */ } if (room) room.close(); room = null; if (stopPulse) stopPulse(); stopPulse = null; S.role = null; S.hold = false; S.code = ''; mixed.on = false; soon = []; K.lead.nr = K.lead.tag = undefined; K.changed();
   };
-  S.party = () => (S.on ? K.heroes().map((h) => ({ nr: h.nr || 0, name: h.name || CLASSES[h.cls].name[getLang()], cls: h.cls, level: h.level, equip: h.equip, look: SLOTS.map((s) => (h.equip[s] ? h.equip[s].id : '-')).join(), hp: h.hp / h.maxHp, dead: h.dead, me: h === K.me, lost: h.net ? !h.net.line : !!h.lost, lag: h.net && h.net.line ? Math.round(h.net.line.lag) : S.guest && h === K.lead && lineG ? Math.round(lineG.lag) : 0 })) : []);
+  S.party = () => (S.on ? K.heroes().map((h) => ({ nr: h.nr || 0, name: h.tag || h.name || CLASSES[h.cls].name[getLang()], cls: h.cls, level: h.level, equip: h.equip, look: SLOTS.map((s) => (h.equip[s] ? h.equip[s].id : '-')).join(), hp: h.hp / h.maxHp, dead: h.dead, me: h === K.me, lost: h.net ? !h.net.line : !!h.lost, lag: h.net && h.net.line ? Math.round(h.net.line.lag) : S.guest && h === K.lead && lineG ? Math.round(lineG.lag) : 0 })) : []);
 
   // ================================================================ guest
   let lineG = null, home = null, key = '', nr = 0, obj = {}, sentN = 0, inT = 0, gotN = 0, gapT = 0, tpNow = -1, t0 = 0, trying = 0, playedS = 0, epG = 0, dodgeT = 0, gap = RATE;
@@ -254,7 +255,7 @@ export function syncer(K) {
   const attach = (l) => { lineG = l; l.onmsg = (m) => { try { take(m); } catch (e) { console.warn('host', e); } }; l.onend = () => { if (lineG === l) dropped(); }; hello(); };
   /** Goes to somebody's room with a saved hero (a plain copy). Resolves when the world is there, throws the reason otherwise. */
   S.join = async (code, hero, name) => {
-    if (S.on) throw new Error('closed'); home = JSON.parse(JSON.stringify(hero)); S.name = cleanName(name); key = ticket(code); S.code = code; S.role = 'guest'; S.hold = false; S.why = ''; playedS = 0; trying = 0;
+    if (S.on) throw new Error('closed'); home = JSON.parse(JSON.stringify(hero)); S.name = cleanName(name) || cleanName(hero.name); key = ticket(code); S.code = code; S.role = 'guest'; S.hold = false; S.why = ''; playedS = 0; trying = 0;
     try { const l = await S.net.joinRoom(code); if (!S.guest) { l.close(); throw new Error('closed'); } await new Promise((ok, bad) => { S.enter = { ok, bad }; attach(l); setTimeout(() => bad(new Error('blocked')), 12000); }); } catch (e) { S.enter = null; S.role = null; const l = lineG; lineG = null; if (l) l.close(); throw e; }
     S.enter = null; stopPulse = S.net.pulse(K.background);
   };
@@ -284,7 +285,7 @@ export function syncer(K) {
   function meet(f) { // a hero as everybody may see it
     if (!f || !own(CLASSES, f.cls) || !Number.isInteger(f.nr) || f.nr < 0 || f.nr >= MOST) return; let h = K.heroes().find((o) => o.nr === f.nr);
     if (!h) { h = K.runtime(K.newHero(f.cls)); h.nr = f.nr; if (f.nr) { h.guest = true; K.sharing(h, false); K.crew = [...K.crew, h]; } }
-    h.cls = f.cls; h.name = cleanName(f.name); h.level = int(f.level, 1, 300); for (const s of SLOTS) h.equip[s] = cleanItem(f.equip && f.equip[s]); h.maxHp = int(f.maxHp, 1, 1e9); h.maxRes = int(f.maxRes, 1, 1e6); h.lost = !!f.lost; h.box = typeof f.box === 'string' ? f.box : null;
+    h.cls = f.cls; h.tag = cleanName(f.name); h.level = int(f.level, 1, 300); for (const s of SLOTS) h.equip[s] = cleanItem(f.equip && f.equip[s]); h.maxHp = int(f.maxHp, 1, 1e9); h.maxRes = int(f.maxRes, 1, 1e6); h.lost = !!f.lost; h.box = typeof f.box === 'string' ? f.box : null;
     h.buffs = (Array.isArray(f.buffs) ? f.buffs : []).slice(0, 30).filter((b) => b && typeof b === 'object').map((b) => ({ ...b, t: Math.max(0.1, (+b.end || 0) - G.t) })); return h;
   }
   function takeWorld(w) { Object.assign(K.lead, cleanWorld(w)); }

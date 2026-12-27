@@ -285,6 +285,11 @@ export const CLASSES = {
     weapons: [{ de: 'Katana', g: 'n', en: 'Katana' }, { de: 'Zwillingssicheln', g: 'f', en: 'Twin Sickles' }],
   },
 };
+/** Suggestions for whoever cannot think of a name. */
+export const HERO_NAMES = {
+  necro: ['Ottilie', 'Edda', 'Rosamund', 'Wilma', 'Selma', 'Morwen'], knight: ['Kunibert', 'Bruno', 'Konrad', 'Gerold', 'Emil', 'Gernot'], monk: ['Fiete', 'Oskar', 'Benno', 'Ignaz', 'Ruben', 'Poldi'],
+  sorc: ['Ida', 'Tilda', 'Luzie', 'Romy', 'Thea', 'Hilda'], shifter: ['Balduin', 'Moritz', 'Pelle', 'Anton', 'Ludo', 'Eberhard'], rogue: ['Jule', 'Lotte', 'Wanda', 'Mina', 'Rosa', 'Fenja'], ninja: ['Kasimir', 'Silas', 'Jaro', 'Leander', 'Vico', 'Nepomuk'],
+};
 export const CLASS_ORDER = ['necro', 'knight', 'monk', 'sorc', 'shifter', 'rogue', 'ninja'];
 
 export const MINIONS = {

@@ -46,11 +46,11 @@ if (!isMainThread) {
   const host = await peer(0), g1 = await peer(1), g2 = await peer(2), g3 = await peer(3), guests = [g1, g2, g3];
   await run(g2, `FT.changeLang('en')`); // one of them reads English
   await run(host, `FT.newGame(a, 0, 1); FT.P.flags.teach = 0; FT.enterTown(); while (FT.ui.blocking()) FT.ui.advance(); await FT.net.open('Resi')`, CREW[0]);
-  const JOIN = `X.box.j = FT.joinWorld('TESTTEST', a[0], a[1], a[2]).then(() => (X.box.ok = 1), (e) => (X.box.bad = e.message)); 0`;
-  await run(g1, `FT.newGame('necro', 0, 1); FT.gainXp(9000); FT.P.gold = 500; FT.save(); FT.toTitle()`); await run(g1, JOIN, [0, null, 'Uwe']); await run(g2, JOIN, [0, CREW[1], 'Kim']); await run(g3, JOIN, [1, CREW[2], '']);
+  const JOIN = `X.box.j = FT.joinWorld('TESTTEST', a[0], a[1], a[2], a[3]).then(() => (X.box.ok = 1), (e) => (X.box.bad = e.message)); 0`;
+  await run(g1, `FT.newGame('necro', 0, 1, 'Ottilie'); FT.gainXp(9000); FT.P.gold = 500; FT.save(); FT.toTitle()`); await run(g1, JOIN, [0, null, 'Uwe']); await run(g2, JOIN, [0, CREW[1], 'Kim']); await run(g3, JOIN, [7, CREW[2], '', ' Ludo <b>']);
   await wire(); await secs(1);
   for (const p of guests) { const s = await run(p, `return { ok: X.box.ok, bad: X.box.bad, n: FT.heroes().length, nr: FT.me && FT.me.nr, mode: FT.G.mode, floor: FT.G.floor }`); ok(s.ok === 1 && s.n === 4 && s.mode === 'play' && s.floor === 0, `player ${p.nr} is in the village: ${JSON.stringify(s)}`); }
-  const names = await run(g3, `return FT.net.party().map((h) => h.name)`); ok(names.length === 4 && names[0] === 'Resi' && names.includes('Uwe') && names.includes('Kim'), 'names: ' + names);
+  const names = await run(g3, `return FT.net.party().map((h) => h.name)`); ok(names.length === 4 && names[0] === 'Resi' && names.includes('Uwe') && names.includes('Kim') && names.includes('Ludo b'), 'names: ' + names);
 
   /** Does every guest see what is really there? */
   const LOOK = `const G = FT.G, r = (v) => Math.round(v * 100) / 100; return { floor: G.floor, town: !!G.map.town, tiles: G.map.tiles.reduce((a, t, i) => (a * 31 + t + i) >>> 0, 7), props: G.props.map((p) => p.kind + (p.open ? 1 : 0) + (p.used ? 1 : 0)).sort().join(), foes: G.enemies.filter((e) => !e.dead).map((e) => [e.type, r(e.x), r(e.y), Math.ceil(e.hp), Math.ceil(e.maxHp)]).sort((a, b) => a[1] - b[1]), minions: G.minions.map((m) => m.type || m.ally).sort().join(), heroes: FT.heroes().map((h) => ({ nr: h.nr || 0, cls: h.cls, x: r(h.x), y: r(h.y), hp: Math.ceil(h.hp), dead: !!h.dead, lvl: h.level, eq: D.SLOTS.map((s) => h.equip[s] && h.equip[s].id).join() })).sort((a, b) => a.nr - b.nr), story: JSON.stringify([FT.lead.maxFloor, FT.lead.acts, FT.lead.q, FT.lead.qd, FT.lead.bid, FT.lead.built, FT.lead.comp, FT.lead.saved, FT.lead.kills]) }`;
@@ -113,7 +113,7 @@ if (!isMainThread) {
   // somebody drops out and comes back
   await run(host, `FT.enterFloor(7)`); await wait(0.7); await cut(g2); await secs(1.5); await same('after the line broke and came back'); ok(await run(host, `return FT.heroes().length`) === 4, 'four again');
   // a guest leaves, its hero is at home and richer than before
-  const lv = await run(g1, `return { l: FT.me.level, g: FT.me.gold }`); await run(g1, `FT.toTitle()`); g1.off = true; await wait(0.5); const home = await run(g1, `const h = JSON.parse([...X.store.values()].find((v) => v.includes('heroes'))).heroes[0]; return { mode: FT.G.mode, l: h.level, g: h.gold, cls: h.cls, floor: h.maxFloor, acts: h.acts }`);
+  const lv = await run(g1, `return { l: FT.me.level, g: FT.me.gold }`); await run(g1, `FT.toTitle()`); g1.off = true; await wait(0.5); const home = await run(g1, `const h = JSON.parse([...X.store.values()].find((v) => v.includes('heroes'))).heroes[0]; return { mode: FT.G.mode, l: h.level, g: h.gold, cls: h.cls, floor: h.maxFloor, acts: h.acts, name: h.name }`); ok(home.name === 'Ottilie', 'the hero keeps the own name: ' + home.name);
   ok(home.mode === 'title' && home.l === lv.l && home.g === lv.g && home.cls === 'necro' && home.floor < 7 && home.acts === 0, 'the hero is saved at home: ' + JSON.stringify([lv, home])); ok(await run(host, `return FT.heroes().length`) === 3, 'three are left'); await same('with three');
   // all down, all up
   { // a film before a guardian: everybody sees it, the world waits, and all come back together
@@ -125,7 +125,7 @@ if (!isMainThread) {
   }
   await run(host, `for (const h of FT.heroes()) FT.as(h, () => { h.buffs = []; h.hurtT = 0; FT.hurtPlayer(1e9); }); 0`); await wait(0.6); ok(await run(g3, `return FT.ui.blocking() && FT.me.dead`), 'everybody is down'); await run(g3, `FT.ui.advance()`); await wait(1); ok(await run(host, `return FT.heroes().every((h) => !h.dead)`), 'one player gets everybody up'); await same('after getting up');
   // the host kicks one and closes the room
-  await run(host, `FT.net.kick(FT.heroes().find((h) => h.name === 'Kim').nr)`); await wait(0.6); ok(await run(g2, `return FT.G.mode`) === 'title', 'shown out'); g2.off = true; await run(host, `FT.net.close()`); await wait(0.6); ok(await run(g3, `return FT.G.mode`) === 'title', 'the room is closed'); g3.off = true;
+  await run(host, `FT.net.kick(FT.heroes().find((h) => h.tag === 'Kim').nr)`); await wait(0.6); ok(await run(g2, `return FT.G.mode`) === 'title', 'shown out'); g2.off = true; await run(host, `FT.net.close()`); await wait(0.6); ok(await run(g3, `return FT.G.mode`) === 'title', 'the room is closed'); g3.off = true;
   ok(await run(host, `return FT.heroes().length === 1 && !FT.net.on && FT.G.mode === 'play'`), 'the host plays on alone'); await secs(2);
   for (const p of guests) { const q = await run(p, 'return [X.box.frames, X.box.jumps || 0, X.box.pull || 0]'); console.log(`  player ${p.nr}: thrown about ${q[1]} times and pulled in ${((q[2] / q[0]) * 100).toFixed(1)} % of ${(q[0] / 60).toFixed(0)} s`); }
   console.log(bad ? `FAILED – ${bad} of ${checks} checks` : `OK – ${checks} checks passed`); process.exit(bad ? 1 : 0);

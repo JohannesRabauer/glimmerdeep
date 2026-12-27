@@ -77,7 +77,7 @@ Jede Klasse lernt acht Fähigkeiten und nimmt vier davon mit. Jede Fähigkeit ha
 - Eigene Musik für jeden Ort und jeden Wächter
 - Zu zweit am selben Bildschirm, mit zwei Controllern oder Controller und Tastatur; ein- und aussteigen geht jederzeit
 - Online mit bis zu drei Freunden: Link verschicken, und jeder kommt mit dem eigenen Helden vom eigenen Gerät. Die Browser verbinden sich direkt, ohne Server und ohne Konto
-- Drei Spielstände im Browser, auf Wunsch zusätzlich in deinem eigenen Google Drive ([Datenschutz](https://johannesrabauer.github.io/glimmerdeep/privacy.html))
+- Beliebig viele Helden mit eigenem Namen, gespeichert im Browser, auf Wunsch zusätzlich in deinem eigenen Google Drive ([Datenschutz](https://johannesrabauer.github.io/glimmerdeep/privacy.html))
 
 ### Steuerung
 
@@ -148,7 +148,7 @@ Every class learns eight skills and carries four of them. Every skill has four r
 - Music of its own for every place and every guardian
 - Two players on one screen, with two controllers or a controller and the keyboard; join and leave at any time
 - Online with up to three friends: send them a link, and everyone brings their own hero from their own device. The browsers connect directly, with no server and no account
-- Three save slots in the browser, and in your own Google Drive if you like ([privacy](https://johannesrabauer.github.io/glimmerdeep/privacy.html))
+- As many heroes as you like, each with a name of their own, saved in the browser and in your own Google Drive if you like ([privacy](https://johannesrabauer.github.io/glimmerdeep/privacy.html))
 
 ### Controls
 

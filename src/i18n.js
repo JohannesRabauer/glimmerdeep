@@ -21,9 +21,10 @@ export const UI = {
   tagline: ['Unter der Laterne wartet das Dunkel', 'Beneath the lantern, the Dark is waiting'],
   continue: ['Weiterspielen', 'Continue'],
   newgame: ['Neues Spiel', 'New Game'],
-  overwrite: ['Dein alter Spielstand wird dabei überschrieben.', 'This will overwrite your old saved game.'],
-  slots: ['Spielstände', 'Saved Games'], slot_n: ['Platz {n}', 'Slot {n}'], slot_free: ['Noch leer. Platz genug für einen Helden.', 'Still empty. There’s room for a whole story in here.'], slot_full: ['Alle drei Plätze sind belegt. Welchen möchtest du überschreiben?', 'All three slots are taken. Which one do you want to overwrite?'],
-  slot_play: ['Spielen', 'Play'], slot_over: ['Überschreiben', 'Overwrite'], slot_del: ['Löschen', 'Delete'], slot_sure: ['Wirklich löschen?', 'Really delete?'], slot_time: ['{t} gespielt', '{t} played'], t_h: ['{h} Std. {m} Min.', '{h} h {m} min'], t_m: ['{m} Min.', '{m} min'], slot_done: ['Laterne gerettet', 'Lantern relit'],
+  hero_name: ['Name des Helden', 'Hero’s name'], hero_noname: ['Ohne Namen', 'No name'], hero_dice: ['Anderer Vorschlag', 'Another suggestion'], hero_rename: ['Umbenennen', 'Rename'], hero_ok: ['Fertig', 'Done'],
+  save_full: ['Speichern klappt gerade nicht. Entweder ist im Browser kein Platz mehr, oder er erlaubt es nicht. Ist er voll, hilft es, einen alten Spielstand zu löschen.', 'Saving isn’t working right now. Either the browser has run out of space or it won’t allow it. If it’s full, deleting an old saved game will help.'],
+  slots: ['Spielstände', 'Saved Games'],
+  slot_play: ['Spielen', 'Play'], slot_del: ['Löschen', 'Delete'], slot_sure: ['Wirklich löschen?', 'Really delete?'], slot_time: ['{t} gespielt', '{t} played'], t_h: ['{h} Std. {m} Min.', '{h} h {m} min'], t_m: ['{m} Min.', '{m} min'], slot_done: ['Laterne gerettet', 'Lantern relit'],
   home_sub1: ['Es riecht nach Suppe', 'It smells of soup'], home_sub2: ['Etwas wächst', 'Something is growing'], home_sub3: ['Die Schmiede arbeitet wieder', 'The smithy is working again'], home_sub4: ['Man grüßt sich mit Namen', 'People greet each other by name'],
   p_camp: ['Am Feuer rasten', 'Rest by the fire'], p_tale: ['möchte etwas erzählen', 'has something to tell'], rested: ['Ausgeruht: volles Leben und zwei Minuten lang mehr Schaden.', 'Rested: full health and more damage for two minutes.'],
   builds: ['Dorfkasse', 'Village Fund'], builds_d: ['Laternenau baut wieder auf. Was fertig ist, steht im Dorf und hilft dir dauerhaft.', 'Lanternbrook is rebuilding. Whatever gets finished stays in the village and helps you permanently.'], build_go: ['Stiften', 'Donate'],
@@ -299,7 +300,6 @@ export const UI = {
   cl_later: ['Ohne Abgleich gestartet. Auf diesem Gerät wird gespeichert.', 'Started without syncing. Your game is saved on this device.'],
   cl_two: ['Welchen Spielstand behalten?', 'Which saved game do you want to keep?'],
   cl_two_same: ['Dieser Held wurde auf zwei Geräten getrennt weitergespielt. Der andere Stand geht verloren.', 'This hero was played separately on two devices. The other version will be lost.'],
-  cl_two_full: ['Alle drei Plätze sind belegt. Der andere Held wird gelöscht.', 'All three slots are taken. The other hero will be deleted.'],
   cl_here: ['Auf diesem Gerät', 'On this device'], cl_there: ['Aus Google Drive', 'From Google Drive'], cl_keep: ['Behalten', 'Keep'],
 };
 export function tr(key, vars) {

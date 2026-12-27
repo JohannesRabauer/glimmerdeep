@@ -1,7 +1,7 @@
 // Glimmerdeep – optional backup of the saved games in the player's own Google Drive.
 // The game asks for one permission only (drive.appdata): a hidden folder that belongs to this game. It cannot see any other file.
 // Nothing is loaded from Google before the player opens the backup page or has switched the backup on.
-import { merge, choose, SLOTS } from './merge.js';
+import { merge, choose } from './merge.js';
 
 // public by design: Google only accepts it from the game's own web address
 export const CLIENT_ID = '196182038823-gv02bttt1nke5rm2jc68ptoh7h6sjkrg.apps.googleusercontent.com';
@@ -138,7 +138,7 @@ export const guest = {
     try {
       const t = await ask({ prompt: 'select_account' }), u = await about(t);
       if (cloud.on && u.emailAddress === st.email) { this.problem = 'same'; return false; } // both would write into the same file
-      const f = await find(t), data = f ? await call(`${API}/files/${f.id}?alt=media`, {}, t) : { v: 1, heroes: [null, null, null], gone: {} };
+      const f = await find(t), data = f ? await call(`${API}/files/${f.id}?alt=media`, {}, t) : { v: 1, heroes: [], gone: {} };
       if (!data || !Array.isArray(data.heroes)) throw new Error('format');
       g = { t, u, f, data }; return true;
     } catch (e) { this.problem = e.message === 'login' ? 'closed' : e.message === 'popup' ? 'popup' : 'error'; return false; } finally { this.busy = false; tell(); }
@@ -151,7 +151,6 @@ export const guest = {
     for (const id in w) if (w[id].pid === g.u.permissionId && !g.data.heroes.some((h) => h && h.id === id) && !(gone[id] >= w[id].hero.last)) out.push({ h: w[id].hero, here: true });
     return out;
   },
-  get room() { return !!g && g.data.heroes.filter(Boolean).length < SLOTS; },
   /** From now on this hero is the one that gets saved. */
   take(h) { const old = g.data.heroes.find((x) => x && x.id === h.id); Object.assign(g, { id: h.id, base: old ? old.last || 0 : null, rec: null, stop: false }); this.problem = ''; },
   /** The game has saved: keep a copy here and carry it over soon. */
@@ -177,12 +176,12 @@ async function carry(me) {
   if (me.t.until <= Date.now()) throw new Error('login');
   me.last = Date.now();
   const f = await find(me.t); let d = me.data;
-  if (f && (!me.f || f.md5Checksum !== me.f.md5Checksum)) d = await call(`${API}/files/${f.id}?alt=media`, {}, me.t); else if (!f) d = { v: 1, heroes: [null, null, null], gone: d.gone || {} };
+  if (f && (!me.f || f.md5Checksum !== me.f.md5Checksum)) d = await call(`${API}/files/${f.id}?alt=media`, {}, me.t); else if (!f) d = { v: 1, heroes: [], gone: d.gone || {} };
   let i = d.heroes.findIndex((h) => h && h.id === me.id); const cur = d.heroes[i];
-  if (i < 0) i = [0, 1, 2].find((k) => !d.heroes[k]) ?? -1;
-  // played on or deleted somewhere else in the meantime, or no slot left: leave the Drive alone, the copy here waits for a decision
-  if ((cur ? (cur.last || 0) !== me.base : me.base != null) || i < 0) { me.stop = true; gproblem(me, 'newer'); return false; }
-  const data = { ...d, heroes: d.heroes.map((h, k) => (k === i ? rec : h)) };
+  if (i < 0) i = d.heroes.findIndex((h) => !h); if (i < 0) i = d.heroes.length;
+  // played on or deleted somewhere else in the meantime: leave the Drive alone, the copy here waits for a decision
+  if (cur ? (cur.last || 0) !== me.base : me.base != null) { me.stop = true; gproblem(me, 'newer'); return false; }
+  const data = { ...d, heroes: [...d.heroes] }; data.heroes[i] = rec;
   me.f = await write(data, f, me.t); me.data = data; me.base = rec.last;
   const w = waiting(); if (w[rec.id]) { if (w[rec.id].hero.last === rec.last) delete w[rec.id]; else w[rec.id].base = rec.last; setWaiting(w); }
   if (g === me) { guest.saved = Date.now(); if (guest.problem) guest.problem = ''; tell(); }

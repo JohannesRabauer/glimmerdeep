@@ -25,14 +25,14 @@ import { sfx as sound, audio, unlockAudio, setMusic, setVolume } from './audio.j
 import * as STORY from './story.js';
 import { tr2 as tr, L2 as L, tr as plain, L as Lone, pick, setLang, getLang } from './i18n.js';
 import { ui as screen, initUI } from './ui.js';
-import { syncer } from './sync.js';
+import { syncer, cleanName } from './sync.js';
 import { readPads, BTN } from './pads.js';
 import { cloud, guest } from './cloud.js';
 import { pack, sumOf, unpackBits } from './resume.js';
 
 const KEY = 'funkeltief-save-v1'; // the game's old name: renaming this would lose every saved hero
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['id', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at', 'grudge', 'slips', 'closed'];
+const HERO_KEYS = ['id', 'name', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at', 'grudge', 'slips', 'closed'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
@@ -99,31 +99,35 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ------------------------------------------------------------------ save
-export const SLOT_COUNT = 3;
-let slot = 0;
+let slot = 0, unsaved = false; // the place of this hero in the list; whether the player has been told that saving does not work
 function loadRaw() {
   let d; try { d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { d = {}; }
   if (!Array.isArray(d.heroes)) d.heroes = [d.hero || null];
-  while (d.heroes.length < SLOT_COUNT) d.heroes.push(null);
   delete d.hero;
   return d;
 }
-function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* storage may be unavailable */ } }
-/** The saved heroes for the title screen, and which one was played last. */
-export function slots() { const d = loadRaw(); let last = d.heroes[d.slot] ? d.slot : d.heroes.findIndex(Boolean); return { heroes: d.heroes, last }; }
+function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); unsaved = false; } catch { if (!unsaved && G.mode === 'play') ui.toast('⚠️ ' + tr('save_full')); unsaved = true; } }
+/** The first empty place; there is always one more. */
+const freeSlot = (d) => { const i = d.heroes.findIndex((h) => !h); return i < 0 ? d.heroes.length : i; };
+/** Where this hero belongs. Another window of the game may have put somebody else there in the meantime. */
+const seat = (d, id) => { const i = d.heroes.findIndex((h) => h && h.id === id); return i >= 0 ? i : d.heroes[slot] ? freeSlot(d) : slot; };
+/** The saved heroes for the title screen, `order` with the one played last in front, and the place for a new one. */
+export function slots() { const d = loadRaw(), order = d.heroes.map((h, i) => i).filter((i) => d.heroes[i]).sort((a, b) => (d.heroes[b].last || 0) - (d.heroes[a].last || 0)), last = d.heroes[d.slot] ? d.slot : order[0] ?? -1; return { heroes: d.heroes, order, last, free: freeSlot(d) }; }
+/** Gives a saved hero another name. It counts as the newer version, so the backup takes it over as well. */
+export function renameSlot(i, name) { const d = loadRaw(), h = d.heroes[i], n = cleanName(name); if (!h || (h.name || '') === n) return; h.name = n; h.last = (h.last || 0) + 1; store(d); cloud.touch(); }
 export function deleteSlot(i) { const d = loadRaw(), h = d.heroes[i]; if (h && h.id) (d.gone || (d.gone = {}))[h.id] = Date.now(); d.heroes[i] = null; store(d); cloud.touch(); }
 export function save() {
   if (net.guest) net.keep(); // the world belongs to the host, only the hero is ours
   const data = Object.assign(loadRaw(), { v: 2, lang: getLang(), settings: G.settings });
   if (lead && !net.guest) {
     if (mate && mate.guest) guest.put(guestRecord()); else if (mate) { const m = {}; for (const k of MATE_KEYS) m[k] = mate[k]; (lead.mates || (lead.mates = {}))[mate.cls] = m; lead.mateCls = mate.cls; }
-    lead.last = Date.now(); if (G.mode === 'play') lead.at = pack(G, lead); const h = (data.heroes[slot] = {}); for (const k of HERO_KEYS) h[k] = lead[k]; data.slot = slot;
+    lead.last = Date.now(); if (G.mode === 'play') lead.at = pack(G, lead); slot = seat(data, lead.id); const h = (data.heroes[slot] = {}); for (const k of HERO_KEYS) h[k] = lead[k]; data.slot = slot;
   }
   store(data); cloud.touch();
 }
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 function newHero(cls) {
-  return { id: newId(), cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 5, town: 0, comp: [], owned: [], saved: [], q: {}, qd: [], bid: null, bounties: 0, built: [], time: 0, last: 0, load: [CLASSES[cls].skills[0].id, null, null, null], runes: {}, skSeen: 1, pas: [0, 0, 0], urns: 0, drought: 0 };
+  return { id: newId(), name: '', cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 5, town: 0, comp: [], owned: [], saved: [], q: {}, qd: [], bid: null, bounties: 0, built: [], time: 0, last: 0, load: [CLASSES[cls].skills[0].id, null, null, null], runes: {}, skSeen: 1, pas: [0, 0, 0], urns: 0, drought: 0 };
 }
 function runtime(h) {
   Object.assign(h, { x: 0, y: 0, r: 0.3, hp: 1, res: 0, face: 1, dirx: 1, diry: 0, cds: [0, 0, 0, 0], basicCd: 0, atk: 0, buffs: [], dash: null, potCd: 0, moving: false, hurtT: 0, dead: false, moveTo: null, s: {} });
@@ -157,9 +161,9 @@ function matchLead(c, s) {
 }
 
 // ------------------------------------------------------------------ start / travel
-export function newGame(cls, i = 0, diff = 1) {
+export function newGame(cls, i = 0, diff = 1, name = '') {
   slot = i; if (loadRaw().heroes[i]) deleteSlot(i);
-  mate = null; crew = []; kept.clear(); G.floor = 0; lead = P = runtime(newHero(cls)); lead.flags.teach = 1; lead.diff = diff; strolled = 0;
+  mate = null; crew = []; kept.clear(); G.floor = 0; lead = P = runtime(newHero(cls)); lead.name = cleanName(name); lead.flags.teach = 1; lead.diff = diff; strolled = 0;
   recalc(); P.hp = P.maxHp; P.res = P.maxRes;
   G.mode = 'play';
   enterTown(true);
@@ -168,6 +172,7 @@ export function newGame(cls, i = 0, diff = 1) {
 }
 /** Brings heroes from older versions up to date. */
 function migrate(h) {
+  h.name = cleanName(h.name);
   if (!h.sv) { // saves from the 15-floor campaign: move floors and pages to where they are now
     const f = h.maxFloor || 0, a = Math.floor((f - 1) / 3);
     h.maxFloor = f < 1 ? 0 : f > 15 ? f + 10 : a * 5 + ((f - 1) % 3 === 2 ? 5 : ((f - 1) % 3) + 1);
@@ -243,14 +248,15 @@ export function join(cls, device, own) {
     recalc(); P.hp = P.maxHp; P.res = P.maxRes; beside(P, lead);
     flash(P.x, P.y, 260, '#5ab0ff', 0.7); burst(P.x, P.y, '#9be8ff', 18);
   });
-  document.body.classList.add('duo'); ui.dirty = true; sfx('level'); ui.banner(L(CLASSES[cls].name), tr('p2_joined')); G.enemies.forEach(toughen); save();
+  document.body.classList.add('duo'); ui.dirty = true; sfx('level'); ui.banner(called(mate), tr('p2_joined')); G.enemies.forEach(toughen); save();
 }
 /** From now on this hero lives in the world of the lead: `purse` if they even share their gold. */
 function sharing(h, purse) { for (const k of SHARED) if (purse || k !== 'gold') Object.defineProperty(h, k, { configurable: true, enumerable: true, get: () => lead[k], set: (v) => { lead[k] = v; } }); }
 /** The second player brings a hero of their own: one from their account, or a new one of class cls. */
-export function joinGuest(h, cls, device) {
+export function joinGuest(h, cls, device, name) {
   if (crew.length || !lead || !guest.in || (h && (!CLASSES[h.cls] || h.id === lead.id))) return sfx('no');
   const own = h ? migrate(JSON.parse(JSON.stringify(h))) : newHero(cls);
+  if (!h) own.name = cleanName(name);
   guest.take(own); join(own.cls, device, own); guest.push();
 }
 export function leave() {
@@ -1260,14 +1266,14 @@ const net = syncer({ G, dist, as, heroes, tr, plain, deeds, toast: (m) => tell(m
   },
   settled(first) { P = me; [G.cam.x, G.cam.y] = S.iso(me.x, me.y); reveal(); screen.arrive(first); },
   event(ev) { const v = G.event; if (!ev || !['dark', 'chase', 'vigil'].includes(ev.kind)) G.event = null; else if (v && v.kind === ev.kind) Object.assign(v, ev); else { G.event = { at: -17, tick: 0, speed: 1.25, ...ev }; if (ev.kind === 'dark') G.torch.fill(0); else if (ev.kind === 'chase') G.event.D = Int16Array.from(fieldTo(G.map.start.x, G.map.start.y)); } },
-  keepHero(r) { const d = loadRaw(), h = (d.heroes[slot] = {}); for (const k of HERO_KEYS) if (r[k] !== undefined) h[k] = r[k]; d.slot = slot; store(d); cloud.touch(); },
+  keepHero(r) { const d = loadRaw(); slot = seat(d, r.id); const h = (d.heroes[slot] = {}); for (const k of HERO_KEYS) if (r[k] !== undefined) h[k] = r[k]; d.slot = slot; store(d); cloud.touch(); },
   leftWorld(why) { G.mode = 'title'; P = lead = mate = me = null; crew = []; G.paused = false; cloud.push().catch(() => {}); screen.showTitle(why); } });
 /** Takes a saved hero (the one in slot i) or a new one of class cls to a friend's world. */
-export async function joinWorld(code, i, cls, name) {
-  const h = cls ? newHero(cls) : migrate(loadRaw().heroes[i]); if (cls) { h.flags.teach = 1; h.diff = 1; } slot = i; await net.join(code, h, name);
+export async function joinWorld(code, i, cls, name, heroName) {
+  const h = cls ? newHero(cls) : migrate(loadRaw().heroes[i]); if (cls) { h.name = cleanName(heroName); h.flags.teach = 1; h.diff = 1; } slot = i; await net.join(code, h, name);
 }
-/** What the messages call a hero: the player's name, or else what the hero is. */
-function called(h) { return h.name || L(CLASSES[h.cls].name); }
+/** What the messages call a hero: the player's name online, the hero's own name, or else what the hero is. */
+function called(h) { return h.tag || h.name || L(CLASSES[h.cls].name); }
 /** Leaves the floor. If the others are not close by they get a moment to finish what they are doing. */
 /** On the way to a new floor of the Abyss there is paperwork. Online the host's guests would only see a menu they cannot answer, so there it is left out. */
 function descend(f) {
@@ -2433,7 +2439,7 @@ const heroCol = (h) => HERO_COL[h.nr ?? (h === lead ? 0 : 1)];
 function playerRing(c, h, px, py) {
   const col = heroCol(h);
   c.globalAlpha = 0.75; S.ell(S.under(c), px, py, 17, 8, null, col, 2.2); c.globalAlpha = 1;
-  if (net.on && h !== mine()) { c = S.over(c); const s = (h.name || Lone(CLASSES[h.cls].name)) + (h.lost || lost(h) ? ' 📡' : ''); c.font = '700 11px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = INK; c.strokeText(s, px, py - 66); c.fillStyle = col; c.fillText(s, px, py - 66); c.save(); c.translate(px, py); hpBar(c, -62, h.hp / h.maxHp, 30, h.dead ? '#8a8a94' : '#ff6b7a'); c.restore(); }
+  if (net.on && h !== mine()) { c = S.over(c); const s = (h.tag || h.name || Lone(CLASSES[h.cls].name)) + (h.lost || lost(h) ? ' 📡' : ''); c.font = '700 11px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = INK; c.strokeText(s, px, py - 66); c.fillStyle = col; c.fillText(s, px, py - 66); c.save(); c.translate(px, py); hpBar(c, -62, h.hp / h.maxHp, 30, h.dead ? '#8a8a94' : '#ff6b7a'); c.restore(); }
   if (h.dead) { c.lineWidth = 5; c.strokeStyle = 'rgba(10,8,14,0.7)'; c.beginPath(); c.ellipse(px, py, 34, 17, 0, 0, TAU); c.stroke(); c.lineWidth = 4; c.strokeStyle = '#7ee58a'; c.beginPath(); c.ellipse(px, py, 34, 17, 0, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, Math.max(0.02, h.rev || 0))); c.stroke(); }
 }
 function drawPlayer(c, px, py) {
@@ -2706,7 +2712,7 @@ export function boot() {
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
   /** For a guest a button only asks the host; `give` is what has to be sent along. */
   const far = (id, fn, give = (...a) => a) => (...a) => (net.guest ? void net.ask(id, ...give(...a)) : fn(...a)), it1 = (it) => [it.id];
-  const api = { signSlip, lead: () => lead, net, joinWorld, heroCol, crew: () => { const me = mine(); return [me, ...heroes().filter((h) => h !== me)].map((h) => ({ cls: h.cls, gear: h.equip })); }, diffNow: () => lead?.diff ?? 1, setDiff: (n) => { if (!net.guest) setDiff(n); }, setVol, buyOrder: far('buyOrder', buyOrder), buyTemper: far('buyTemper', buyTemper), seen: () => { if (net.guest) net.ask('seen'); }, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build: far('build', build), mini, hire: far('hire', hire), canHire, boardList, qdef, qTake: far('qTake', qTake), qClaim: (id) => { if (!net.guest) return qClaim(id); net.ask('qClaim', id); return qdef(id); }, dodge: () => as(mine(), dodge), eff, pasUp: far('pasUp', pasUp), respec: far('respec', respec), respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill: far('setSkill', setSkill), setRune: far('setRune', setRune), skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : mine(), fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(mine(), () => cast(i)), usePotion: () => as(mine(), usePotion), interact: () => as(net.on ? mine() : kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip: far('equip', equip, it1), sell: far('sell', sell, it1), sellMany: (ids) => { if (!net.guest) return sellMany(ids); net.ask('sellMany', [...ids]); return P.inv.reduce((a, q) => a + (ids.has(q.id) ? itemPrice(q) : 0), 0); }, rankUp: far('rankUp', rankUp), buyPotion: far('buyPotion', buyPotion), buyBag: far('buyBag', buyBag), enterFloor: far('floor', (f, from) => travel(() => enterFloor(f, from))), enterTown: far('home', () => travel(() => enterTown())), setSetting, changeLang, save, nameOf, input, curForm }; initUI(api);
+  const api = { renameSlot, rename: (n) => { if (!lead || net.guest) return; lead.name = cleanName(n); ui.dirty = true; save(); }, signSlip, lead: () => lead, net, joinWorld, heroCol, crew: () => { const me = mine(); return [me, ...heroes().filter((h) => h !== me)].map((h) => ({ cls: h.cls, gear: h.equip })); }, diffNow: () => lead?.diff ?? 1, setDiff: (n) => { if (!net.guest) setDiff(n); }, setVol, buyOrder: far('buyOrder', buyOrder), buyTemper: far('buyTemper', buyTemper), seen: () => { if (net.guest) net.ask('seen'); }, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build: far('build', build), mini, hire: far('hire', hire), canHire, boardList, qdef, qTake: far('qTake', qTake), qClaim: (id) => { if (!net.guest) return qClaim(id); net.ask('qClaim', id); return qdef(id); }, dodge: () => as(mine(), dodge), eff, pasUp: far('pasUp', pasUp), respec: far('respec', respec), respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill: far('setSkill', setSkill), setRune: far('setRune', setRune), skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : mine(), fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(mine(), () => cast(i)), usePotion: () => as(mine(), usePotion), interact: () => as(net.on ? mine() : kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip: far('equip', equip, it1), sell: far('sell', sell, it1), sellMany: (ids) => { if (!net.guest) return sellMany(ids); net.ask('sellMany', [...ids]); return P.inv.reduce((a, q) => a + (ids.has(q.id) ? itemPrice(q) : 0), 0); }, rankUp: far('rankUp', rankUp), buyPotion: far('buyPotion', buyPotion), buyBag: far('buyBag', buyBag), enterFloor: far('floor', (f, from) => travel(() => enterFloor(f, from))), enterTown: far('home', () => travel(() => enterTown())), setSetting, changeLang, save, nameOf, input, curForm }; initUI(api);
   const mouseUsed = () => { document.body.classList.remove('pad', 'keys'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
   window.addEventListener('gamepaddisconnected', () => { if (mate && !ui.blocking()) { ui.open('menu'); ui.own(null); ui.toast('🎮 ' + tr('pad_lost')); } });
   window.addEventListener('keydown', (e) => {

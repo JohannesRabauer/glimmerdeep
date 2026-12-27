@@ -186,7 +186,7 @@ export function scenery({ E, P, RR, glow, flame, shade, grim, rgba, houseWindow,
     P(c, LW, null, INK, 2); P(c, GW, null, INK, 2);
     // door with a step, a small round window up in the gable
     P(c, [...gab(18, 1), ...gab(38, 1), ...gab(40, 5), ...gab(20, 5)], '#6a6870', INK, 1.2); P(c, [...gab(20, 0), ...gab(20, -23), 28, 32 - 14 - 28, ...gab(36, -23), ...gab(36, 0)], '#2a1c14', INK, 1.6); P(c, [...gab(22, -1), ...gab(22, -22), 28, 32 - 14 - 25.4, ...gab(34, -22), ...gab(34, -1)], '#5a3e2a', null); for (const x of [26, 30]) line(c, [...gab(x, -1), ...gab(x, -24)], '#3c281a', 1); E(c, ...gab(32, -11), 1.2, 1.3, '#d0a850', INK, 0.7);
-    E(c, 32, -46 + 6, 5.4, 6, '#3a2a20', INK, 1.3); E(c, 32, -40, 3.8, 4.4, lit ? '#ffc15a' : '#0c0a10', null); line(c, [32, -44.6, 32, -35.4], '#3a2a20', 1.2); line(c, [28, -40, 36, -40], '#3a2a20', 1.2); if (lit) glow(c, 32, -40, 12, '#ffb040', 0.35);
+    c.save(); c.transform(1, -0.5, 0, 1, 32, -40); E(c, 0, 0, 6, 6.4, '#3a2a20', INK, 1.3); E(c, 0, 0, 4.4, 4.8, lit ? '#ffc15a' : '#0c0a10', null); line(c, [0, -4.8, 0, 4.8], '#3a2a20', 1.2); line(c, [-4.4, 0, 4.4, 0], '#3a2a20', 1.2); c.restore(); // it lies in the wall like the others if (lit) glow(c, 32, -40, 12, '#ffb040', 0.35);
     houseWindow(c, -44, -24, 0.5, lit); houseWindow(c, 45, 57, -0.5, lit);
     if (v % 5 !== 1) { P(c, [-47, -15, -21, -2, -21, 3, -47, -10], '#5a4030', INK, 1.1); for (let i = 0; i < 5; i++) E(c, -44.6 + i * 5.4, -16 + i * 2.7, 2.7, 2.3, ['#c04a5a', '#d8b04a', '#c878a8'][(i + v) % 3], INK, 0.7); }
     // chimney behind the ridge, roof in courses, bargeboards on the gable
