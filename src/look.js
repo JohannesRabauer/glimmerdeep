@@ -54,7 +54,7 @@ const LEVELS = {
 const NAMES = ['GEO-1', 'LIT', 'MASK', 'BLUR', 'REF', 'VOL', 'DOWN', 'FIN', 'SKY', 'RING'], layers = ['marks', 'stand', 'glow', 'base'], more = ['figs', 'feet'], half = /base|feet/; // more: only needed while the picture is put together
 let gl, cv, main, cutting = null, prog = null, kits = {}, built = '', aim = '', wait = null, tex = {}, fb = {}, size = '', scale = 1, T, bolt = 0, nextBolt = 6, dtNow = 0.016, broken = 0;
 /** Where light stops getting brighter: [ground from, how hard, figures from, how hard]; what lies over figures: [effects on them, effects as a whole, haze and bloom on them]. */
-const TUNE = { knee: [0.2, 3.4, 0.12, 3.8], glow: [0.18, 0.7, 0.15] };
+const TUNE = { knee: [0.2, 3.4, 0.14, 3], glow: [0.18, 0.7, 0.15] };
 const L2 = {}; let hc, hx, mapBuf, mapKey;
 function open() {
   cv = document.createElement('canvas'); cv.id = 'look'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none'; main.before(cv);
