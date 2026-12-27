@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'; import { readdirSync, writeFi
 const { WHO } = await import('../src/takes.js'), dir = process.argv[2], SR = 32000, files = {};
 (function walk(d) { for (const e of readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(ogg|flac|wav)$/.test(e.name)) files[e.name.replace(/\.\w+$/, '').replace('slightscream-', 'm')] = p; } })(dir);
 // pieces of longer recordings: file, from, seconds
-const PART = { f1: ['female', 0.45, 0.66], f2: ['female', 2.1, 0.6], f3: ['female', 3.72, 0.4], f4: ['female', 4.98, 1.12], f5: ['female', 7.36, 0.73], f6: ['female', 9.41, 0.9], f7: ['female', 11.72, 0.86], snarl1: ['s4', 0.07, 1.2], snarl2: ['s4', 3.41, 0.8], snarl3: ['s4', 10.6, 1.25], snarl4: ['s4', 12.65, 1.3], snarl5: ['s5', 2.03, 1.5], snarl6: ['s5', 6.31, 1.8], snarl7: ['s3', 9.5, 1.6], snarl8: ['s3', 12.13, 2.4], snarl9: ['s1', 4.96, 2.5] };
+const PART = { snarl1: ['s4', 0.07, 1.2], snarl2: ['s4', 3.41, 0.8], snarl3: ['s4', 10.6, 1.25], snarl4: ['s4', 12.65, 1.3], snarl5: ['s5', 2.03, 1.5], snarl6: ['s5', 6.31, 1.8], snarl7: ['s3', 9.5, 1.6], snarl8: ['s3', 12.13, 2.4], snarl9: ['s1', 4.96, 2.5] };
 const names = [...new Set(Object.values(WHO).flatMap((w) => Object.values(w[1]).flatMap((l) => l.split(' '))))].sort(), out = [new Int16Array(SR * 0.12)], at = {}; let pos = 0.12;
 for (const n of names) {
   const [f, from, len] = PART[n] || [n, 0, 3]; if (!files[f]) throw new Error('missing ' + n);

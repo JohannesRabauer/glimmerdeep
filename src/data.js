@@ -168,7 +168,7 @@ export const CLASSES = {
     forms: { bone: { basic: { type: 'melee', rate: 0.85, range: 2.3, arc: 2.4, mult: 1, slam: { radius: 2, mult: 3, knock: 1.5, stun: 0.4 } }, buff: { shield: 0.45, speed: -0.15 } } },
     skills: [
       sk({ id: 'buddy', icon: '💀', unlock: 1, cost: 25, cd: 3, type: 'summon', minion: 'skelly', max: 0, mult: 0.6, horde: 1,
-        name: { de: 'Gebeinwächter', en: 'Bone Warden' }, desc: { de: 'Holt deine ganze Schar auf einmal aus der Erde, am liebsten aus den Leichen, die herumliegen. Anfangs folgt dir ein einziger Wächter, mit Stufe und Rang werden es immer mehr. Stehen schon alle, schickst du sie auf dein Ziel.', en: 'Raise your whole horde at once, from any corpses lying around if it can. You start with a single warden and get more with every level and rank. If they are all standing already, this sends them at your target.' } }),
+        name: { de: 'Totenschar', en: 'Raise the Dead' }, desc: { de: 'Holt deine ganze Schar auf einmal aus der Erde, am liebsten aus den Leichen, die herumliegen. Anfangs folgt dir ein einziger Wächter. Mit Stufe und Rang werden es mehr, und bald kommen auch andere: Hunde, Geister und schlimmere Gäste. Stehen schon alle, schickst du sie auf dein Ziel.', en: 'Raise your whole horde at once, from any corpses lying around if it can. You start with a single warden. Levels and ranks bring more of them, and before long others come too: hounds, ghosts and worse company. If they are all standing already, this sends them at your target.' } }),
       sk({ id: 'boo', icon: '👻', unlock: 2, cost: 30, cd: 7, type: 'nova', radius: 3, mult: 1.6, slow: 3, fear: 1.6, el: 'curse',
         name: { de: 'Totenschrei', en: 'Death Wail' }, desc: { de: 'Ein Schrei aus dem Grab. Wer ihn hört, rennt davon und ist verflucht. Deine Toten hören ihn auch und geraten in Raserei.', en: 'A scream from the grave. Whoever hears it runs, cursed. Your dead hear it too, and go berserk.' } }),
       sk({ id: 'spear', icon: '🦴', unlock: 5, cost: 22, cd: 2.5, type: 'shot', mult: 2.6, speed: 13, pierce: 9, el: 'curse', size: 0.3, vis: 'bone', color: '#fff7d6', knock: 1.1, tear: 1, recoil: 0.35,
@@ -292,7 +292,26 @@ export const HERO_NAMES = {
 };
 export const CLASS_ORDER = ['necro', 'knight', 'monk', 'sorc', 'shifter', 'rogue', 'ninja'];
 
+/** Who follows the bone caller. lv: from which level, w: how many of them for each one of the others. */
+export const BAND = [
+  { type: 'skelly', lv: 1, w: 2, name: { de: 'Gebeinwächter', en: 'Bone Warden' }, desc: { de: 'Steht vorn und haut zu.', en: 'Stands in front and hits things.' } },
+  { type: 'bhound', lv: 3, w: 1, name: { de: 'Knochenhund', en: 'Bone Hound' }, desc: { de: 'Springt die Schützen in der letzten Reihe an und wirft sie um.', en: 'Leaps at the shooters in the back row and knocks them over.' } },
+  { type: 'lampghost', lv: 6, w: 1, name: { de: 'Laternengeist', en: 'Lantern Ghost' }, desc: { de: 'Hält Abstand und wirft Irrlichter, die ihr Ziel suchen und verfluchen.', en: 'Keeps its distance and throws wisps that seek their target and curse it.' } },
+  { type: 'feaster', lv: 10, w: 1, name: { de: 'Leichenschmaus', en: 'Funeral Guest' }, desc: { de: 'Frisst Leichen und wird davon satt, dick und stärker.', en: 'Eats corpses and gets full, fat and stronger.' } },
+  { type: 'gcrow', lv: 14, w: 1, name: { de: 'Galgenkrähe', en: 'Gallows Crow' }, desc: { de: 'Hackt nach Augen, damit Gegner schwächer zuschlagen. Nach dem Kampf holt sie dir Gold und Tränke.', en: 'Goes for the eyes, so enemies hit less hard. After a fight it fetches your gold and potions.' } },
+];
+/** The n who come: everybody unlocked and not told to stay at home (away: one bit each), the wardens twice as often. Somebody always comes. */
+export function bandOf(n, level, away = 0) {
+  const all = BAND.filter((b) => b.lv <= level), some = all.filter((b) => !(away & (1 << BAND.indexOf(b)))), l = some.length ? some : all.slice(0, 1), sum = l.reduce((a, b) => a + b.w, 0), got = l.map(() => 0), out = [];
+  for (let i = 1; i <= n; i++) { let k = 0; for (let q = 1; q < l.length; q++) if ((l[q].w * i) / sum - got[q] > (l[k].w * i) / sum - got[k] + 1e-9) k = q; got[k]++; out.push(l[k].type); }
+  return out;
+}
 export const MINIONS = {
+  // dmg: what a blow is worth compared to a warden's
+  bhound: { hp: 0.36, speed: 6, r: 0.28, rate: 0.7, range: 1.2, dmg: 0.75, leap: 1 },
+  lampghost: { hp: 0.32, speed: 3.9, r: 0.26, rate: 1.4, range: 5.5, dmg: 0.85, shot: 1, wisp: 1, fly: 1 },
+  feaster: { hp: 0.8, speed: 3.7, r: 0.32, rate: 1, range: 1.3, dmg: 1.45, eats: 1 },
+  gcrow: { hp: 0.36, speed: 5.6, r: 0.24, rate: 0.6, range: 1.2, dmg: 0.75, fly: 1, peck: 1, fetch: 1 },
   skelly: { hp: 0.45, speed: 4.3, r: 0.26, rate: 0.8, range: 1.2 },
   archer: { hp: 0.32, speed: 4.0, r: 0.26, rate: 1.0, range: 6, shot: 1 },
   bonegiant: { hp: 1.6, speed: 3.3, r: 0.5, rate: 1.2, range: 1.7, slam: 1 },

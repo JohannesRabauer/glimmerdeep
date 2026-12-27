@@ -31,7 +31,7 @@ export function cleanItem(it) {
 export function cleanHero(h) {
   if (!h || typeof h !== 'object' || !own(CLASSES, h.cls) || typeof h.id !== 'string' || !/^[\w-]{1,40}$/.test(h.id)) return null;
   const list = (l, n, fn) => Array.from({ length: n }, (_, i) => fn(Array.isArray(l) ? l[i] : undefined)), ids = SKILLS[h.cls].map((s) => s.id), o = { id: h.id, cls: h.cls };
-  o.level = int(h.level, 1, 300); o.xp = int(h.xp, 0, 1e9); o.gold = int(h.gold, 0, 1e9); o.potions = int(h.potions, 0, 5); o.points = int(h.points, 0, 999); o.skSeen = int(h.skSeen, 0, 300);
+  o.level = int(h.level, 1, 300); o.xp = int(h.xp, 0, 1e9); o.gold = int(h.gold, 0, 1e9); o.potions = int(h.potions, 0, 5); o.points = int(h.points, 0, 999); o.skSeen = int(h.skSeen, 0, 300); o.away = int(h.away, 0, 31);
   o.ranks = list(h.ranks, 4, (v) => int(v, 0, MAX_RANK)); o.pas = list(h.pas, 3, (v) => int(v, 0, PASSIVE_MAX)); o.load = list(h.load, 4, (v) => (ids.includes(v) ? v : null));
   o.runes = {}; for (const id of ids) if (h.runes && own(h.runes, id)) o.runes[id] = int(h.runes[id], 0, RUNES[id].length);
   o.equip = {}; for (const s of SLOTS) { const it = cleanItem(h.equip && h.equip[s]); o.equip[s] = it && it.slot === s ? it : null; }
@@ -53,14 +53,14 @@ const lines = (l) => (Array.isArray(l) ? l.slice(0, 60).filter((x) => x && typeo
 const num = (v) => Math.round(v * 100) / 100;
 /** Numbers short, holes closed: ready to be sent. */
 function tidy(v, d = 0) { if (typeof v === 'number') return Number.isFinite(v) ? num(v) : 0; if (v == null || typeof v === 'string' || typeof v === 'boolean') return v ?? null; if (typeof v !== 'object' || d > 5 || v instanceof Set || v instanceof Map) return null; if (Array.isArray(v)) return v.map((x) => tidy(x, d + 1)); const o = {}; for (const k in v) if (typeof v[k] !== 'function' && v[k] !== undefined) o[k] = tidy(v[k], d + 1); return o; }
-const NOT = { s: 'dmg d0 growD hit ht knock stun pierce re spec fx orbit bounce elc own burst tt pt', z: 'dmg tick trip own rooted', w: 'dmg own', p: 'quiet a gone', t: 'tick own did fly', i: 'own' };
+const NOT = { s: 'dmg d0 growD hit ht knock stun pierce re spec fx orbit bounce elc own burst tt pt', z: 'dmg tick trip own rooted', w: 'dmg own', p: 'quiet a gone', t: 'tick own did fly', i: 'own carry' };
 const SKIP = Object.fromEntries(Object.entries(NOT).map(([k, v]) => [k, new Set(v.split(' '))]));
 const CLOCK = { p: new Set(['t']), z: new Set(['t']), t: new Set(['t']), w: new Set(['t']), i: new Set(['t', 'x', 'y', 'z']) }; // runs by itself on the other side
 const BITS = ['burnT', 'poisT', 'slowT', 'frzT', 'stunT', 'sleepT', 'charmT', 'hexT', 'voodoo', 'vulnT', 'weakT', 'curseT', 'stag', 'zT'];
 const E_KEYS = ['type', 'boss', 'x', 'y', 'r', 'hp', 'maxHp', 'elite', 'champ', 'mod', 'face', 'awake', 't', 'shell', 'poisC', 'strings'], E_LIVE = ['r', 'maxHp', 'mod', 'elite', 'shell', 'poisC', 'strings'];
 const M_KEYS = ['type', 'ally', 'i', 'x', 'y', 'r', 'hp', 'maxHp', 'horde', 'sid', 'seed', 'rise', 'dur', 'look', 'cls', 'shape', 'sc', 'sit', 'fuse', 'life', 'face', 't', 'hero', 'say', 'sayT'], M_LIVE = ['r', 'maxHp', 'look', 'sc'];
 const WORLD = ['maxFloor', 'acts', 'pages', 'flags', 'kills', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'diff'];
-const PRIVATE = ['xp', 'gold', 'potions', 'ranks', 'points', 'inv', 'load', 'runes', 'skSeen', 'pas', 'dmg', 's', 'adj'];
+const PRIVATE = ['xp', 'gold', 'potions', 'ranks', 'points', 'inv', 'load', 'runes', 'skSeen', 'pas', 'away', 'dmg', 's', 'adj'];
 const RAW = ['fx', 'texts', 'flashes', 'waves', 'marks', 'gusts', 'decals', 'corpses'];
 
 export function syncer(K) {
@@ -266,7 +266,7 @@ export function syncer(K) {
   }
   function quit(why) { const l = lineG; if (K.me) S.keep(); lineG = null; S.role = null; S.hold = false; if (stopPulse) stopPulse(); stopPulse = null; if (l) l.close(l.open ? { k: 'bye' } : undefined); K.leftWorld(why); }
   /** This player's hero as it should be saved at home: what it carries is new, its own story stays as it was. */
-  S.record = () => { const h = K.me, o = { ...home }; if (h) for (const k of [...PRIVATE.slice(0, 10), 'cls', 'level', 'equip']) o[k] = h[k]; o.time = (home.time || 0) + Math.round(playedS); o.last = Date.now(); return JSON.parse(JSON.stringify(o)); };
+  S.record = () => { const h = K.me, o = { ...home }; if (h) for (const k of [...PRIVATE.slice(0, 11), 'cls', 'level', 'equip']) o[k] = h[k]; o.time = (home.time || 0) + Math.round(playedS); o.last = Date.now(); return JSON.parse(JSON.stringify(o)); };
   S.keep = () => { if (S.guest && K.me && !S.enter) K.keepHero(S.record()); };
   S.ask = (...a) => { if (lineG && !S.hold || a[0] === 'wake' && lineG) lineG.send({ k: 'do', a: tidy(a) }); };
   S.language = () => { if (S.host) langs(); else if (lineG) lineG.send({ k: 'lang', v: getLang() }); };
@@ -289,7 +289,7 @@ export function syncer(K) {
     h.buffs = (Array.isArray(f.buffs) ? f.buffs : []).slice(0, 30).filter((b) => b && typeof b === 'object').map((b) => ({ ...b, t: Math.max(0.1, (+b.end || 0) - G.t) })); return h;
   }
   function takeWorld(w) { Object.assign(K.lead, cleanWorld(w)); }
-  function takeOwn(y) { const c = cleanHero({ ...y, id: 'x', cls: K.me.cls, level: K.me.level, equip: K.me.equip }); for (const k of PRIVATE.slice(0, 10)) K.me[k] = c[k]; K.me.dmg = +y.dmg || 0; K.me.adj = int(y.adj, -1, 1, 0); for (const k in K.me.s) if (y.s && Number.isFinite(y.s[k])) K.me.s[k] = y.s[k]; K.refresh(); }
+  function takeOwn(y) { const c = cleanHero({ ...y, id: 'x', cls: K.me.cls, level: K.me.level, equip: K.me.equip }); for (const k of PRIVATE.slice(0, 11)) K.me[k] = c[k]; K.me.dmg = +y.dmg || 0; K.me.adj = int(y.adj, -1, 1, 0); for (const k in K.me.s) if (y.s && Number.isFinite(y.s[k])) K.me.s[k] = y.s[k]; K.refresh(); }
   function takeGlobals(g) { S.hold = !!g.hold; G.ink = g.ink ? Math.max(0, g.ink - G.t) : 0; G.lights = int(g.lights, 0, 5, 0); G.way = int(g.way, 0, 4, 0); if (G.yard) G.yard.dps = int(g.dps, 0, 1e12, 0); K.event(g.ev && typeof g.ev === 'object' ? g.ev : null); }
   function take(m) {
     if (m.k === 'no') { S.why = WHY.includes(m.why) ? m.why : 'closed'; return lineG && lineG.close(); }

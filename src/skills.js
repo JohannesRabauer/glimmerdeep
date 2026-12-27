@@ -60,10 +60,10 @@ export const EXTRA = {
 export const RUNES = {
   // ---------------------------------------------------------------- necro
   buddy: [
-    r('Knochenschützen', 'Bone Archers', 'Deine Wächter bekommen Bögen. Sie halten Abstand, gehen aber schnell kaputt.', 'Your wardens get bows. They keep their distance but break easily.', { set: { minion: 'archer' } }),
-    r('Sprengknochen', 'Blast Bones', 'Zwei Wächter mehr, und jeder zerplatzt, wenn er fällt. Lange halten sie nicht.', 'Two more wardens, and each one bursts when it falls. They don’t last long.', { set: { boom: 2.4, hpMul: 0.5 }, add: { max: 2 } }),
+    r('Knochenschützen', 'Bone Archers', 'Deine Gebeinwächter bekommen Bögen. Sie halten Abstand, gehen aber schnell kaputt.', 'Your bone wardens get bows. They keep their distance but break easily.', { set: { minion: 'archer' } }),
+    r('Sprengknochen', 'Blast Bones', 'Zwei Diener mehr, und jeder zerplatzt, wenn er fällt. Lange halten sie nicht.', 'Two more minions, and each one bursts when it falls. They don’t last long.', { set: { boom: 2.4, hpMul: 0.5 }, add: { max: 2 } }),
     r('Alle in einem', 'All in One', 'Die ganze Schar steckt in einem einzigen, riesigen Wächter. Er trifft alles auf einmal, kann aber nur an einem Ort sein.', 'The whole horde goes into a single huge warden. It hits everything at once but can only be in one place.', { set: { fuse: 1 } }),
-    r('Leibgarde', 'Bodyguard', 'Fast die Hälfte von allem, was dich trifft, stecken deine Wächter ein. Dafür schlagen sie schwächer zu.', 'Your wardens take almost half of everything that hits you. In return they hit less hard.', { set: { guard: 0.45, hpMul: 1.35 }, mul: { mult: 0.75 } }),
+    r('Leibgarde', 'Bodyguard', 'Fast die Hälfte von allem, was dich trifft, stecken deine Diener ein. Dafür schlagen sie schwächer zu.', 'Your minions take almost half of everything that hits you. In return they hit less hard.', { set: { guard: 0.45, hpMul: 1.35 }, mul: { mult: 0.75 } }),
   ],
   boo: [
     r('Leichenexplosion', 'Corpse Explosion', 'Der Schrei lässt alle Leichen in der Nähe platzen. Ohne Leichen ist er nur laut.', 'The scream makes every corpse nearby burst. Without corpses it’s just loud.', { set: { corpse: 1 }, mul: { mult: 0.6, cd: 0.8 } }),

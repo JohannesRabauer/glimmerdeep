@@ -85,7 +85,7 @@ export const UI = {
   kills500: ['500 Gegner erschlagen. Hedda führt Buch.', '500 enemies slain. Hedda’s keeping count.'], kills2000: ['2000 erschlagen. Unten erzählt man sich von dir.', '2000 slain. They’re telling stories about you down there.'],
   urns50: ['50 Urnen zerschlagen. In keiner war etwas Gutes.', '50 urns smashed. Nothing good in any of them.'], urns250: ['250 Urnen. Die Töpferzunft hat Fragen.', '250 urns. The potters’ guild has some questions.'], urns1000: ['1000 Urnen. Das ist kein Hobby mehr.', '1000 urns. This has stopped being a hobby.'],
   lvlup_sub: ['Die Glut in dir wächst · +1 Punkt', 'The ember in you grows · +1 point'],
-  horde_grows: ['Deine Schar wächst: {n} Wächter auf einmal', 'Your horde grows: {n} wardens at once'],
+  horde_grows: ['Deine Schar wächst: {n} Diener auf einmal', 'Your horde grows: {n} minions at once'], horde_new: ['Neu in deiner Schar: {s}', 'New in your horde: {s}'], horde_who: ['Wer soll mitkommen? Antippen zum Ab- und Anmelden, gilt ab dem nächsten Ruf.', 'Who should come along? Tap to leave them out or bring them back. It counts from the next time you raise them.'], horde_from: ['ab Stufe {n}', 'from level {n}'],
   horde_now: ['Deine Schar zählt bis zu {n}.', 'Your horde holds up to {n}.'],
   newskill: ['Neue Fähigkeit: {s}', 'New skill: {s}'],
   locked: ['Ab Stufe {n}', 'Unlocks at level {n}'],

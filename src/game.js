@@ -1,6 +1,6 @@
 // Glimmerdeep – game loop, combat, AI, input and rendering.
 import { HARD, MODES, eventOf,
-  ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, RARITY, INK, CAMPAIGN_FLOORS, deepOf, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, WILD_FLOORS, SLOTS, WAYS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
+  ACTS, TOWN_PAL, CLASSES, ENEMIES, BOSSES, MINIONS, BAND, bandOf, RARITY, INK, CAMPAIGN_FLOORS, deepOf, MAX_RANK, tierOf, pageOfFloor, isWild, WILDS, WILD_FLOORS, SLOTS, WAYS, TOWN2_PAL, zoneName, FLOORS_PER_ACT,
   actOfFloor, isBossFloor, hpScale, dmgScale, xpScale, xpNeed, rankMult, hordeSize, headShare,
   rollItem, itemName, itemPrice, potionPrice, bagPrice, temper, temperPrice, orderPrice,
 } from './data.js';
@@ -32,7 +32,7 @@ import { pack, sumOf, unpackBits } from './resume.js';
 
 const KEY = 'funkeltief-save-v1'; // the game's old name: renaming this would lose every saved hero
 const TAU = Math.PI * 2;
-const HERO_KEYS = ['id', 'name', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at', 'grudge', 'slips', 'closed'];
+const HERO_KEYS = ['id', 'name', 'cls', 'level', 'xp', 'gold', 'potions', 'ranks', 'points', 'equip', 'inv', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'sv', 'load', 'runes', 'skSeen', 'pas', 'away', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'last', 'mates', 'mateCls', 'diff', 'at', 'grudge', 'slips', 'closed'];
 export const INV_MAX = 24, POTION_MAX = 5;
 
 export const G = {
@@ -60,7 +60,7 @@ function sfx(id) {
   if (!own) net.note(id); if (!net.away()) sound(id);
 }
 const SHARED = ['gold', 'maxFloor', 'acts', 'pages', 'flags', 'kills', 'drought', 'urns', 'town', 'comp', 'owned', 'saved', 'q', 'qd', 'bid', 'bounties', 'built', 'time', 'diff'];
-const MATE_KEYS = ['cls', 'level', 'xp', 'potions', 'ranks', 'points', 'equip', 'inv', 'load', 'runes', 'skSeen', 'pas'];
+const MATE_KEYS = ['cls', 'level', 'xp', 'potions', 'ranks', 'points', 'equip', 'inv', 'load', 'runes', 'skSeen', 'pas', 'away'];
 // A guest is a second player with a hero from their own account: own gold, and nothing about their own story changes while they help out here.
 const GUEST_KEYS = [...MATE_KEYS, 'gold'];
 function guestRecord() { const h = { ...mate.home }; for (const k of GUEST_KEYS) h[k] = mate[k]; h.time = (mate.home.time || 0) + (lead.time || 0) - mate.t0; h.last = Date.now(); return JSON.parse(JSON.stringify(h)); }
@@ -127,7 +127,7 @@ export function save() {
 }
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 function newHero(cls) {
-  return { id: newId(), name: '', cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 5, town: 0, comp: [], owned: [], saved: [], q: {}, qd: [], bid: null, bounties: 0, built: [], time: 0, last: 0, load: [CLASSES[cls].skills[0].id, null, null, null], runes: {}, skSeen: 1, pas: [0, 0, 0], urns: 0, drought: 0 };
+  return { id: newId(), name: '', cls, level: 1, xp: 0, gold: 0, potions: 3, ranks: [1, 0, 0, 0], points: 0, equip: { weapon: null, hat: null, armor: null, charm: null }, inv: [], maxFloor: 0, acts: 0, pages: [], flags: {}, kills: 0, sv: 5, town: 0, comp: [], owned: [], saved: [], q: {}, qd: [], bid: null, bounties: 0, built: [], time: 0, last: 0, load: [CLASSES[cls].skills[0].id, null, null, null], runes: {}, skSeen: 1, pas: [0, 0, 0], away: 0, urns: 0, drought: 0 };
 }
 function runtime(h) {
   Object.assign(h, { x: 0, y: 0, r: 0.3, hp: 1, res: 0, face: 1, dirx: 1, diry: 0, cds: [0, 0, 0, 0], basicCd: 0, atk: 0, buffs: [], dash: null, potCd: 0, moving: false, hurtT: 0, dead: false, moveTo: null, s: {} });
@@ -672,7 +672,7 @@ function gainXp1(n) {
     P.xp -= xpNeed(P.level); P.level++; P.points++;
     fillSlots(); for (const q of newAt(P.cls, P.level)) ui.toast(q.r ? '◆ ' + tr('newrune', { r: L(q.r.name), s: L(q.s.name) }) : tr('newskill', { s: L(q.s.name) }), q.r ? null : q.s.id);
     recalc(); if (P.dead) { ui.dirty = true; continue; } P.hp = P.maxHp; P.res = P.maxRes;
-    levelUpFx(); if (P.cls === 'necro') { const n = hordeMax(); if (n > 1 && n > hordeMax(P.level - 1)) ui.toast('💀 ' + tr('horde_grows', { n })); }
+    levelUpFx(); if (P.cls === 'necro') { const n = hordeMax(); if (n > 1 && n > hordeMax(P.level - 1)) ui.toast('💀 ' + tr('horde_grows', { n })); for (const b of BAND) if (b.lv > 1 && b.lv === P.level) ui.toast('💀 ' + tr('horde_new', { s: L(b.name) })); }
     ui.dirty = true;
   }
 }
@@ -1247,7 +1247,7 @@ const deeds = {
   potion: () => usePotion(),
   use(id) { const p = net.prop(id); if (p && USABLE(p) && dist(p, P) < 2.6) { P.near = p; interact(); } },
   equip(id) { const it = thing(id); if (it) equip(it); }, sell(id) { const it = thing(id); if (it) sell(it); }, sellMany(l) { if (Array.isArray(l)) sellMany(new Set(l)); },
-  rankUp(i) { if (whole(i, 0, 3)) rankUp(i); }, pasUp(i) { if (whole(i, 0, 2)) pasUp(i); }, respec: () => respec(), setSkill(i, id) { if (whole(i, 0, 3)) setSkill(i, id); }, setRune(id, n) { if (whole(n, 0, 9)) setRune(id, n); }, seen() { P.skSeen = Math.max(P.skSeen, P.level); },
+  rankUp(i) { if (whole(i, 0, 3)) rankUp(i); }, pasUp(i) { if (whole(i, 0, 2)) pasUp(i); }, respec: () => respec(), setSkill(i, id) { if (whole(i, 0, 3)) setSkill(i, id); }, setRune(id, n) { if (whole(n, 0, 9)) setRune(id, n); }, setBand(i) { if (whole(i, 0, BAND.length - 1)) setBand(i); }, seen() { P.skSeen = Math.max(P.skSeen, P.level); },
   buyPotion: () => { buyPotion(); }, buyBag: (s) => (SLOTS.includes(s) ? { got: buyBag(s) } : null), buyOrder: (s) => (SLOTS.includes(s) ? { got: buyOrder(s) } : null), buyTemper(s) { if (SLOTS.includes(s)) buyTemper(s); },
   build(id) { const b = build(id); if (b) tell(b.icon + ' ' + L(b.done)); }, qTake: (id) => { if (typeof id === 'string' && boardList().open.includes(id)) qTake(id); }, qClaim: (id) => { if (typeof id === 'string') qClaim(id); }, hire: () => ui.toast('🤝 ' + tr('net_hire')),
   floor(f, from) { if (whole(f, 1, Math.max(P.maxFloor, P.acts * FLOORS_PER_ACT + 1))) travel(() => enterFloor(f, from === 'fresh' ? 'fresh' : '')); }, home: () => { if (G.floor) travel(() => enterTown()); }, wake() {},
@@ -1489,6 +1489,11 @@ export function setRune(id, n) {
   P.runes[id] = n; const i = slotOf(id); if (i >= 0) { dismiss(id); if (G.floor) P.cds[i] = Math.max(P.cds[i], Math.min(4, s.cd)); }
   sfx(n ? 'level' : 'item'); if (n) flash(P.x, P.y, 200, '#ffd070', 0.5); save();
 }
+/** The bone caller decides who stays in the ground. One of them always has to come. */
+export function setBand(i) {
+  const b = BAND[i], away = P.away ^ (1 << i); if (P.cls !== 'necro' || !b || P.level < b.lv || !BAND.some((o, k) => o.lv <= P.level && !(away & (1 << k)))) return sfx('no');
+  P.away = away; sfx('item'); save();
+}
 /** Whatever a skill has summoned goes when the skill does. */
 function dismiss(id) { for (const m of G.minions) if (m.own === P && m.sid === id) { m.life = 0; m.onEnd = null; m.boom = 0; } G.shots = G.shots.filter((q) => !(q.orbit && q.own === P && q.sid === id)); }
 /** Is there anything in the skill book nobody has looked at yet? */
@@ -1499,9 +1504,10 @@ export const hordeCount = () => G.minions.reduce((n, m) => n + (m.own === P && m
 /** One spell fills the ranks: first from the bodies lying around, then from the ground. Everybody who stands is sent at the target. */
 function raise(s, i, m, aim) {
   // with the rune "all in one" a single giant gets the strength of everybody
-  const all = hordeMax(), one = s.fuse, max = one ? 1 : all, k = headShare(all), type = one ? 'bonegiant' : s.minion, md = MINIONS[type], mine = G.minions.filter((q) => q.own === P && q.horde), want = Math.max(0, max - mine.length);
-  const hp = P.maxHp * (one ? 0.45 * all * 0.75 : md.hp) * m * (0.55 + 0.45 * k) * (s.hpMul || 1) * (1 + pv('minion')), dmg = P.dmg * s.mult * k * m * (1 + pv('minion')) * (one ? 0.85 * all ** 0.85 : 1);
-  for (const q of mine) { const r = q.hp / q.maxHp; q.maxHp = hp; q.hp = hp * Math.min(1, r + 0.5); q.dmg = dmg; q.boom = s.boom; q.guard = s.guard; q.rage = 4; }
+  const all = hordeMax(), one = s.fuse, max = one ? 1 : all, k = headShare(all), come = one ? ['bonegiant'] : bandOf(max, P.level, P.away).map((t) => (t === 'skelly' ? s.minion : t)), mine = [];
+  for (const q of G.minions) if (q.own === P && q.horde) { const at = come.indexOf(q.type); if (at < 0) { q.life = 0; q.boom = 0; } else { come.splice(at, 1); mine.push(q); } } // whoever is no longer wanted lies down again
+  const want = come.length, hpOf = (t) => P.maxHp * (one ? 0.45 * all * 0.75 : MINIONS[t].hp) * m * (0.55 + 0.45 * k) * (s.hpMul || 1) * (1 + pv('minion')), dmgOf = (t) => P.dmg * s.mult * k * m * (1 + pv('minion')) * (one ? 0.85 * all ** 0.85 : MINIONS[t].dmg || 1);
+  for (const q of mine) { const r = q.hp / q.maxHp, f = 1 + (q.fat || 0) * FAT; q.maxHp = hpOf(q.type) * f; q.hp = q.maxHp * Math.min(1, r + 0.5); q.dmg = dmgOf(q.type) * f; q.boom = s.boom; q.guard = s.guard; q.rage = 4; }
   const e = aim.e || G.enemies.find((o) => !o.dead && !o.def.prop && Math.hypot(o.x - aim.x, o.y - aim.y) < 1.2 + o.r) || nearestEnemy(9), foe = e && !e.def.prop ? e : null;
   P.order = { e: foe, x: foe ? foe.x : aim.x, y: foe ? foe.y : aim.y, t: foe ? 6 : 2.5 };
   if (foe || !want) fxp({ k: 'ring', x: P.order.x, y: P.order.y, r: 1.3, color: '#7af0c0', dur: 0.6 });
@@ -1509,12 +1515,29 @@ function raise(s, i, m, aim) {
   const dead = G.corpses.filter((b) => b.rest && b.t < 15 && Math.hypot(b.x - P.x, b.y - P.y) < 7).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y)).slice(0, want);
   shake(0.16 + want * 0.03); rumble(0.3 + want * 0.05); sfx('raise'); gust(P.x, P.y, 3, 0.35, { in: 1, color: '#7af0c0' });
   for (let n = 0; n < want; n++) {
-    const b = dead[n], a = aim.a + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.62, d = 1.3 + (n % 3) * 0.45;
+    const type = come[n], md = MINIONS[type], hp = hpOf(type), b = dead[n], a = aim.a + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.62, d = 1.3 + (n % 3) * 0.45;
     let x = b ? b.x : P.x + Math.cos(a) * d, y = b ? b.y : P.y + Math.sin(a) * d; if (!canStand(x, y, md.r) || stepsTo({ x, y }, P.x, P.y) < 0) { x = P.x; y = P.y; }
-    G.minions.push({ own: P, horde: 1, sid: s.id, guard: s.guard, boom: s.boom, type, def: md, x, y, r: md.r, hp, maxHp: hp, dmg, life: 1e9, cd: 0.1 + rnd() * 0.3, t: rnd() * 9, flash: 0, face: P.face, atk: 0, rise: 0.5 + n * 0.05, dur: 0.5, seed: rnd(), rage: 4 });
+    G.minions.push({ own: P, horde: 1, sid: s.id, guard: s.guard, boom: s.boom, type, def: md, x, y, r: md.r, hp, maxHp: hp, dmg: dmgOf(type), life: 1e9, cd: 0.1 + rnd() * 0.3, t: rnd() * 9, flash: 0, face: P.face, atk: 0, rise: 0.5 + n * 0.05, dur: 0.5, seed: rnd(), rage: 4 });
     G.sched.push({ own: P, t: n * 0.05, fn: () => { debris(x, y, 4, 0.55, b ? '#d8cfb8' : undefined); dust(x, y, 0.5, 4); mark('crack', x, y, 0.4, 3.5, { lines: crackLines(x, y, 0.42, walk), glow: '#7af0c0' }); flash(x, y, 90, '#7af0c0', 0.35); sfx('thud'); } });
   }
-  G.corpses = G.corpses.filter((b) => !dead.includes(b));
+  G.corpses = G.corpses.filter((b) => !dead.includes(b)); const v = VOICE[come[Math.floor(Math.random() * want)]]; if (v) G.sched.push({ own: P, t: 0.45, fn: () => sfx(v + 'see') });
+}
+/** What one corpse adds to somebody who eats them, and how many fit in. */
+const FAT = 0.06, FULL = 5, VOICE = { bhound: 'v.hound.', lampghost: 'v.ghost.', feaster: 'v.ghoul.', gcrow: 'v.gcrow.' };
+function feast(m, dt) {
+  m.full = (m.full || 0) - dt; if (m.full > 0) return null; const poor = m.hp < m.maxHp * 0.7; if (m.tgt ? !poor : m.fat >= FULL && m.hp > m.maxHp * 0.95) return null;
+  let best = null, bd = m.tgt ? 1.2 : 5; for (const b of G.corpses) { if (!b.rest) continue; const d = Math.hypot(b.x - m.x, b.y - m.y); if (d < bd) { bd = d; best = b; } } if (!best) return null; if (bd > 0.8) return best;
+  G.corpses.splice(G.corpses.indexOf(best), 1); m.full = m.tgt ? 4 : 2.5; m.atk = 1; m.ha = Math.atan2(best.y - m.y, best.x - m.x); gore({ x: best.x, y: best.y, def: { shape: 'x' } }, 6); sfx('v.mimic.atk');
+  if ((m.fat || 0) < FULL) { const f = (1 + ((m.fat || 0) + 1) * FAT) / (1 + (m.fat || 0) * FAT); m.fat = (m.fat || 0) + 1; m.maxHp *= f; m.dmg *= f; m.sc = 1 + m.fat * 0.07; } m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.35); return null;
+}
+/** The hound's leap: over everybody's heads and onto the one it wants. */
+function leapOn(m, e, a, d) {
+  let q = d - e.r - 0.2; while (q > 1 && !canStand(m.x + Math.cos(a) * q, m.y + Math.sin(a) * q, m.r)) q -= 0.25; if (q <= 1) return false;
+  m.lt = 3.5; m.lp = { x0: m.x, y0: m.y, x1: m.x + Math.cos(a) * q, y1: m.y + Math.sin(a) * q, t: 0, d: 0.2 + q * 0.03, e, a }; faceTo(m, e.x - m.x, e.y - m.y); dust(m.x, m.y, 0.4, 3); if (maybe(0.4)) sfx('v.hound.atk'); return true;
+}
+function leaping(m, dt) {
+  const l = m.lp, e = l.e; if (l.x != null && Math.hypot(m.x - l.x, m.y - l.y) > 1) { m.lp = null; return; } l.t += dt; const q = Math.min(1, l.t / l.d); m.x = l.x0 + (l.x1 - l.x0) * q; m.y = l.y0 + (l.y1 - l.y0) * q; l.x = m.x; l.y = m.y; m.mv = 1; if (q < 1) return;
+  m.lp = null; m.cd = m.def.rate; m.atk = 1; m.ha = l.a; dust(m.x, m.y, 0.45, 5); if (!e.dead && dist(e, m) < e.r + 1.3) { hitEnemy(e, m.dmg * (e.boss ? 1 : 1.5), { dot: true, fx: m.x, fy: m.y }); e.sq = 1; if (!e.boss) { e.stag = Math.max(e.stag || 0, e.elite ? 0.3 : 0.7); e.kx += Math.cos(l.a) * 4; e.ky += Math.sin(l.a) * 4; } sfx('thud'); }
 }
 /** A quick roll out of harm's way. Nothing can hurt you while it lasts. */
 export function dodge() {
@@ -1817,6 +1840,7 @@ function updateMinion(m, dt) {
 }
 /** The summoned do not wait to be attacked: they spread out ahead of their master, go for whatever they see, share out the targets and drag them down together. */
 function hunt(m, dt, way) {
+  if (m.lp) return leaping(m, dt); if (m.lt > 0) m.lt -= dt;
   const own = P, sp = m.def.speed * (m.rage > 0 ? 1.3 : 1), ord = own.order;
   m.think = (m.think ?? rnd() * 0.25) - dt; if (m.tgt && (m.tgt.dead || !G.enemies.includes(m.tgt) || m.back)) m.tgt = null;
   if (m.think <= 0 || (!m.tgt && m.think < 0.1)) {
@@ -1826,37 +1850,46 @@ function hunt(m, dt, way) {
       if (d > (told ? 12 : 8.5) || (!told && !e.awake && (dist(e, own) > 8 || !los(m.x, m.y, e.x, e.y)))) continue;
       const w = F[Math.floor(e.y) * G.map.w + Math.floor(e.x)]; if (w < 0 || w > 16) continue;
       let on = 0; for (const o of G.minions) if (o !== m && o.tgt === e) on++;
-      const s = d + on * (e.boss || e.elite ? 0.25 : 0.9) - (told ? 7 : 0) - (dist(e, own) < 2.2 ? 1.5 : 0) + (m.tgt === e ? -0.8 : 0); if (s < bs) { bs = s; best = e; }
+      const back = m.def.leap && d < 7 ? (e.def.ai === 'shoot' || e.def.ai === 'cast' ? 4 : 0) + d * 0.6 : 0, s = d - back + on * (e.boss || e.elite ? 0.25 : m.def.peck ? 1.8 : 0.9) - (told ? 7 : 0) - (dist(e, own) < 2.2 ? 1.5 : 0) + (m.tgt === e ? -0.8 : 0); if (s < bs) { bs = s; best = e; }
     }
     m.tgt = best;
   }
-  const e = m.tgt;
+  const e = m.tgt, meal = m.def.eats && !m.back ? feast(m, dt) : null;
   if (e) {
     const d = dist(e, m), a = Math.atan2(e.y - m.y, e.x - m.x);
     if (m.def.blink && d > 2 && d < 7 && !(m.bt > 0) && los(m.x, m.y, e.x, e.y)) { m.bt = 1.4; const x = e.x + Math.cos(a) * (e.r + 0.6), y = e.y + Math.sin(a) * (e.r + 0.6); dust(m.x, m.y, 0.5, 5, '#3a3c52', 0.5); fxp({ k: 'image', x: m.x, y: m.y, cls: 'ninja', face: m.face, dur: 0.3 }); if (canStand(x, y, m.r)) { m.x = x; m.y = y; m.cd = 0; } }
     if (m.bt > 0) m.bt -= dt;
+    if (m.def.leap && !(m.lt > 0) && d > 2.2 + e.r && d < 5.5 && los(m.x, m.y, e.x, e.y) && leapOn(m, e, a, d)) return;
     if (d > m.def.range + e.r - 0.3 || (d > 1.5 && !los(m.x, m.y, e.x, e.y))) { nav(m, e.x, e.y, sp, dt); m.mv = 1; tread(m, dt); return; }
     m.mv = 0;
     if (m.cd <= 0) {
       m.cd = m.def.rate * (0.85 + rnd() * 0.3); m.atk = 1; m.ha = a; faceTo(m, e.x - m.x, e.y - m.y);
-      if (m.def.shot) { G.shots.push({ own, x: m.x, y: m.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, r: 0.16, dmg: m.dmg * (e.boss ? 0.65 : 1), side: 'p', life: 0.75, pierce: 0, explode: 0, color: '#f4f0e0', vis: 'bone', elc: 0.35, hit: new Set() }); sfx('shoot'); }
+      if (m.def.wisp) { G.shots.push({ own, x: m.x, y: m.y, vx: Math.cos(a) * 6.5, vy: Math.sin(a) * 6.5, r: 0.2, dmg: m.dmg * (e.boss ? 0.65 : 1), side: 'p', life: 1.5, pierce: 0, explode: 0, seek: 4, color: '#7af0c0', el: 'curse', elc: 0.3, hit: new Set() }); sfx('shoot'); }
+      else if (m.def.shot) { G.shots.push({ own, x: m.x, y: m.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, r: 0.16, dmg: m.dmg * (e.boss ? 0.65 : 1), side: 'p', life: 0.75, pierce: 0, explode: 0, color: '#f4f0e0', vis: 'bone', elc: 0.35, hit: new Set() }); sfx('shoot'); }
       else if (m.def.slam) G.sched.push({ own, t: 0.16, fn: () => { const x = m.x + Math.cos(a) * 1.1, y = m.y + Math.sin(a) * 1.1; impact(x, y, 0.55, { glow: '#7af0c0' }); for (const o of G.enemies) if (!o.dead && Math.hypot(o.x - x, o.y - y) < 1.5 + o.r) { hitEnemy(o, m.dmg * (o === e ? 1 : 0.6), { dot: true, fx: m.x, fy: m.y }); if (!o.boss && !o.def.prop) { const q = o.elite ? 3 : 7; o.kx += Math.cos(a) * q; o.ky += Math.sin(a) * q; o.stag = Math.max(o.stag || 0, 0.35); } } } });
-      else { hitEnemy(e, m.dmg * (e.boss && m.horde ? 0.65 : 1), { dot: true, fx: m.x, fy: m.y }); e.sq = Math.max(e.sq || 0, 0.6); if (!e.boss) { e.slowT = Math.max(e.slowT, 0.5); e.kx += Math.cos(a) * 0.9; e.ky += Math.sin(a) * 0.9; } }
+      else { hitEnemy(e, m.dmg * (e.boss && m.horde ? 0.65 : 1), { dot: true, fx: m.x, fy: m.y }); e.sq = Math.max(e.sq || 0, 0.6); if (m.def.peck && rnd() < 0.4) e.weakT = Math.max(e.weakT || 0, e.boss ? 0.8 : 2); if (!e.boss) { e.slowT = Math.max(e.slowT, 0.5); e.kx += Math.cos(a) * 0.9; e.ky += Math.sin(a) * 0.9; } }
     }
     return;
   }
   // nothing to kill: told to go somewhere, or out in front of the master in a loose line that never quite stands still
-  let gx, gy;
-  if (ord && !m.back) { gx = ord.x + Math.cos(m.seed * TAU) * 1.2; gy = ord.y + Math.sin(m.seed * TAU) * 1.2; }
+  let gx, gy; const coin = m.def.fetch && !m.back ? booty(m) : null, sight = meal || coin;
+  if (sight) { gx = sight.x; gy = sight.y; }
+  else if (ord && !m.back) { gx = ord.x + Math.cos(m.seed * TAU) * 1.2; gy = ord.y + Math.sin(m.seed * TAU) * 1.2; }
   else {
     const mates = G.minions.filter((o) => o.own === own && !o.ally && !o.def.still), n = mates.length, i = mates.indexOf(m), row = Math.floor(i / 6), in_ = Math.min(6, n - row * 6), da = Math.atan2(own.diry, own.dirx) - (own.fa ?? 0);
     if (i === 0) own.fa = (own.fa ?? 0) + Math.atan2(Math.sin(da), Math.cos(da)) * Math.min(1, dt * 1.6);
     const a = (own.fa ?? 0) + (in_ > 1 ? ((i % 6) / (in_ - 1) - 0.5) * 2.7 : 0) + Math.sin(m.t * 0.5 + m.seed * 9) * 0.25, r = 2.3 + row * 1 + Math.sin(m.t * 0.7 + m.seed * 20) * 0.5;
     gx = own.x + Math.cos(a) * r; gy = own.y + Math.sin(a) * r;
   }
-  if (!canStand(gx, gy, m.r) || !los(own.x, own.y, gx, gy)) { gx = own.x; gy = own.y; }
-  const d = Math.hypot(gx - m.x, gy - m.y), near = gx === own.x ? 1.4 : m.mv ? 0.25 : 0.7;
+  if (!sight && (!canStand(gx, gy, m.r) || !los(own.x, own.y, gx, gy))) { gx = own.x; gy = own.y; }
+  const d = Math.hypot(gx - m.x, gy - m.y), near = sight ? 0.2 : gx === own.x ? 1.4 : m.mv ? 0.25 : 0.7;
   m.mv = d > near ? 1 : 0; if (m.mv) { nav(m, gx, gy, Math.min(sp * (m.back ? 1.5 : 1.15), Math.max(1.6, d * 3)), dt); tread(m, dt); }
+}
+/** Gold and potions a crow can see. It picks them up and carries them home. */
+function booty(m) {
+  const own = P; if (m.prey && m.prey.carry === m) { const p = m.prey; if (p.got || dist(m, own) < 1.2) { p.carry = null; m.prey = null; } else { p.x = m.x; p.y = m.y; p.z = 16; return own; } }
+  let best = null, bd = 8; for (const p of G.pickups) { if (!p.down || p.got || p.carry || (p.own && p.own !== own) || !(p.kind === 'gold' || (p.kind === 'potion' && own.potions < POTION_MAX)) || dist(p, own) < 2.4) continue; const d = dist(p, m); if (d < bd && dist(p, own) < 10 && stepsTo(p, own.x, own.y) >= 0) { bd = d; best = p; } }
+  if (best && bd < 0.5) { best.carry = m; m.prey = best; sfx('v.gcrow.atk'); return own; } return best;
 }
 /** Something that heavy is felt when it walks. */
 function tread(m, dt) { if (!m.def.slam) return; m.st = (m.st || 0) - dt; if (m.st > 0) return; m.st = 0.5; if (G.settings.shake) G.waves.push({ x: m.x, y: m.y, t: 0, pow: 0.22, r: 2.2, sp: 10 }); dust(m.x, m.y, 0.5, 4); if (dist(m, P) < 6) { shake(0.05); sfx('thud'); } }
@@ -1955,6 +1988,7 @@ function pickup(p, dt) {
     p.t += dt;
     if (p.t < 0.35) { const k = p.t / 0.35; p.x += (p.tx - p.x) * Math.min(1, dt * 12); p.y += (p.ty - p.y) * Math.min(1, dt * 12); p.z = Math.sin(k * Math.PI) * 18; return; }
     if (!p.down) { p.down = 1; p.x = p.tx; p.y = p.ty; } // land exactly on the spot that was checked, never in a wall
+    if (p.carry) { if (p.carry.hp > 0 && p.carry.life > 0 && G.minions.includes(p.carry) && p.carry.prey === p) return; p.carry = null; }
     p.z = 0;
     const d = dist(p, P);
     const magnet = p.kind === 'gold' || (p.kind === 'heart' && P.hp < P.maxHp) || (p.kind === 'potion' && P.potions < POTION_MAX);
@@ -2553,6 +2587,7 @@ function seal(c, id, x, y, z) {
 }
 /** One little star for every hero it has on its conscience. It is always the same hero. */
 function medals(c, y, n) { n = Math.min(5, n); for (let i = 0; i < n; i++) S.drawStar(c, (i - (n - 1) / 2) * 11, y, 5, '#ffd84d', INK, 5); }
+const BEASTLY = { bhound: 'bhound', lampghost: 'lampghost', feaster: 'feaster', gcrow: 'gcrow' };
 function drawMinion(c, m) {
   if (m.ally) {
     const f = m.f, down = m.downT > 0;
@@ -2575,11 +2610,11 @@ function drawMinion(c, m) {
   if (m.rise > 0) { // the ground gives it back bit by bit
     const q = clamp(1 - m.rise / m.dur, 0, 1), H0 = m.def.slam ? 74 : 40; if (m.type === 'shadow') c.globalAlpha = q * 0.6;
     S.ell(c, 0, 0, 15 * (m.def.slam ? 1.9 : 1), 7 * (m.def.slam ? 1.9 : 1), 'rgba(8,5,8,0.7)', null); c.beginPath(); c.rect(-70, -140, 140, 143); c.clip(); c.translate(Math.sin(G.rt * 55) * 1.3 * (1 - q), (1 - q) * H0);
-    if (m.type === 'shadow') S.drawHero(c, 'ninja', { t: m.t, face: m.face }); else S.drawCreature(c, 'skelly', '#fff', m.t * 0.4, { scale: m.def.slam ? 1.9 : 0.95, face: m.face }); c.globalAlpha = 1; return;
+    if (m.type === 'shadow') S.drawHero(c, 'ninja', { t: m.t, face: m.face }); else S.drawCreature(c, BEASTLY[m.type] || 'skelly', '#fff', m.t * 0.4, { scale: m.def.slam ? 1.9 : 0.95, face: m.face }); c.globalAlpha = 1; return;
   }
   if (m.atk > 0 && m.ha != null) { const q = Math.sin(Math.min(1, m.atk) * Math.PI) * (m.def.slam ? 6 : 11); c.translate((Math.cos(m.ha) - Math.sin(m.ha)) * q, (Math.cos(m.ha) + Math.sin(m.ha)) * q * 0.5 - q * 0.5); }
   if (m.type === 'shadow') { c.globalAlpha = 0.6; S.drawHero(c, 'ninja', { t: m.t, moving: true, face: m.face, atk: m.atk > 0 ? 1 - m.atk : 0 }); c.globalAlpha = 1; }
-  else { const sc = m.type === 'bonegiant' ? 1.9 : 0.88 + (m.seed || 0) * 0.16; S.shadow(c, 11 * sc); if (m.rage > 0) { c.globalAlpha = Math.min(1, m.rage) * 0.7; S.ell(c, 0, 0, 13 * sc, 6 * sc, null, '#7af0c0', 1.8); S.glow(c, 0, -20 * sc, 20 * sc, '#7af0c0', 0.35); c.globalAlpha = 1; } c.save(); c.scale(1 + m.flash * 0.15, 1 - m.flash * 0.1); const go = m.mv || m.atk > 0, gear = m.horde ? Math.floor(m.seed * 6) : -1; c.scale(m.face, 1); S.kept(c, [m.type, gear, !!go].join(), sc, go ? 26 : 60, (c) => { S.drawCreature(c, 'skelly', '#fff', (G.t + gear * 1.3) * (go ? 1 : 0.12), { scale: sc }); if (m.horde) S.wardenGear(c, m.seed, sc, sc, G.t + gear * 1.5); }); c.restore(); if (m.hp < m.maxHp * (m.horde ? 0.6 : 1)) hpBar(c, -36 * sc, m.hp / m.maxHp, 24, '#7ee58a'); }
+  else { const other = BEASTLY[m.type], sc = m.type === 'bonegiant' ? 1.9 : (0.88 + (m.seed || 0) * 0.16) * (other ? 1.08 * (m.sc || 1) : 1); S.shadow(c, 11 * sc); if (m.rage > 0) { c.globalAlpha = Math.min(1, m.rage) * 0.7; S.ell(c, 0, 0, 13 * sc, 6 * sc, null, '#7af0c0', 1.8); S.glow(c, 0, -20 * sc, 20 * sc, '#7af0c0', 0.35); c.globalAlpha = 1; } c.save(); if (m.lp) c.translate(0, -Math.sin(Math.PI * Math.min(1, m.lp.t / m.lp.d)) * 26); c.scale(1 + m.flash * 0.15, 1 - m.flash * 0.1); const go = m.mv || m.atk > 0 || m.def.fly, gear = m.horde ? Math.floor(m.seed * 6) : -1; c.scale(m.face, 1); if (other) S.kept(c, [m.type, gear, !!go].join(), sc, go ? 26 : 60, (c) => S.drawCreature(c, other, '#fff', (G.t + gear * 1.3) * (go ? 1 : 0.3), { scale: sc })); else S.kept(c, [m.type, gear, !!go].join(), sc, go ? 26 : 60, (c) => { S.drawCreature(c, 'skelly', '#fff', (G.t + gear * 1.3) * (go ? 1 : 0.12), { scale: sc }); if (m.horde) S.wardenGear(c, m.seed, sc, sc, G.t + gear * 1.5); }); c.restore(); if (m.hp < m.maxHp * (m.horde ? 0.6 : 1)) hpBar(c, -36 * sc, m.hp / m.maxHp, 24, '#7ee58a'); }
 }
 
 // ------------------------------------------------------------------ shop / inventory actions
@@ -2716,7 +2751,7 @@ export function boot() {
   if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) setTouch(true);
   /** For a guest a button only asks the host; `give` is what has to be sent along. */
   const far = (id, fn, give = (...a) => a) => (...a) => (net.guest ? void net.ask(id, ...give(...a)) : fn(...a)), it1 = (it) => [it.id];
-  const api = { renameSlot, rename: (n) => { if (!lead || net.guest) return; lead.name = cleanName(n); ui.dirty = true; save(); }, signSlip, lead: () => lead, net, joinWorld, heroCol, crew: () => { const me = mine(); return [me, ...heroes().filter((h) => h !== me)].map((h) => ({ cls: h.cls, gear: h.equip })); }, diffNow: () => lead?.diff ?? 1, setDiff: (n) => { if (!net.guest) setDiff(n); }, setVol, buyOrder: far('buyOrder', buyOrder), buyTemper: far('buyTemper', buyTemper), seen: () => { if (net.guest) net.ask('seen'); }, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build: far('build', build), mini, hire: far('hire', hire), canHire, boardList, qdef, qTake: far('qTake', qTake), qClaim: (id) => { if (!net.guest) return qClaim(id); net.ask('qClaim', id); return qdef(id); }, dodge: () => as(mine(), dodge), eff, pasUp: far('pasUp', pasUp), respec: far('respec', respec), respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill: far('setSkill', setSkill), setRune: far('setRune', setRune), skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : mine(), fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(mine(), () => cast(i)), usePotion: () => as(mine(), usePotion), interact: () => as(net.on ? mine() : kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip: far('equip', equip, it1), sell: far('sell', sell, it1), sellMany: (ids) => { if (!net.guest) return sellMany(ids); net.ask('sellMany', [...ids]); return P.inv.reduce((a, q) => a + (ids.has(q.id) ? itemPrice(q) : 0), 0); }, rankUp: far('rankUp', rankUp), buyPotion: far('buyPotion', buyPotion), buyBag: far('buyBag', buyBag), enterFloor: far('floor', (f, from) => travel(() => enterFloor(f, from))), enterTown: far('home', () => travel(() => enterTown())), setSetting, changeLang, save, nameOf, input, curForm }; initUI(api);
+  const api = { renameSlot, rename: (n) => { if (!lead || net.guest) return; lead.name = cleanName(n); ui.dirty = true; save(); }, signSlip, lead: () => lead, net, joinWorld, heroCol, crew: () => { const me = mine(); return [me, ...heroes().filter((h) => h !== me)].map((h) => ({ cls: h.cls, gear: h.equip })); }, diffNow: () => lead?.diff ?? 1, setDiff: (n) => { if (!net.guest) setDiff(n); }, setVol, buyOrder: far('buyOrder', buyOrder), buyTemper: far('buyTemper', buyTemper), seen: () => { if (net.guest) net.ask('seen'); }, tierNow, orderOpen, tempered: (it, lv) => temper({ ...it, aff: { ...it.aff } }, lv), hint, learn, hordeMax, hordeCount, slots, deleteSlot, build: far('build', build), mini, hire: far('hire', hire), canHire, boardList, qdef, qTake: far('qTake', qTake), qClaim: (id) => { if (!net.guest) return qClaim(id); net.ask('qClaim', id); return qdef(id); }, dodge: () => as(mine(), dodge), eff, pasUp: far('pasUp', pasUp), respec: far('respec', respec), respecCost, G, getP: () => P, getMate: () => mate, kbSecond: () => !!mate && mateDev === 'kb', hasDevice: (second) => (second ? mateDev === 'kb' || padList.some((q) => q.i === mateDev) : mateDev !== 'kb' || padList.length > 0), effOf, setSkill: far('setSkill', setSkill), setRune: far('setRune', setRune), setBand: far('setBand', setBand), skillNews, castNow: cast, potionNow: usePotion, dodgeNow: dodge, as: (second, fn) => as(second && mate ? mate : mine(), fn), isMate: () => !!mate && P === mate, join, joinGuest, leave, give, swapControls, devices, mateDev: () => mateDev, newGame, continueGame, toTitle, cast: (i) => as(mine(), () => cast(i)), usePotion: () => as(mine(), usePotion), interact: () => as(net.on ? mine() : kbHero().near ? kbHero() : lead.near ? lead : heroes().find((h) => h.near) || lead, interact), promptText, questText, equip: far('equip', equip, it1), sell: far('sell', sell, it1), sellMany: (ids) => { if (!net.guest) return sellMany(ids); net.ask('sellMany', [...ids]); return P.inv.reduce((a, q) => a + (ids.has(q.id) ? itemPrice(q) : 0), 0); }, rankUp: far('rankUp', rankUp), buyPotion: far('buyPotion', buyPotion), buyBag: far('buyBag', buyBag), enterFloor: far('floor', (f, from) => travel(() => enterFloor(f, from))), enterTown: far('home', () => travel(() => enterTown())), setSetting, changeLang, save, nameOf, input, curForm }; initUI(api);
   const mouseUsed = () => { document.body.classList.remove('pad', 'keys'); const h = kbHero(); if (h && (!mate || mateDev !== 'kb' || h === mate)) h.aim = 'kb'; };
   window.addEventListener('gamepaddisconnected', () => { if (mate && !ui.blocking()) { ui.open('menu'); ui.own(null); ui.toast('🎮 ' + tr('pad_lost')); } });
   window.addEventListener('keydown', (e) => {

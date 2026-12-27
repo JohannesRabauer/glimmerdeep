@@ -1,7 +1,7 @@
 // Smoke tests for the parts that run without a browser: data, texts and dungeon generation.
 // Run with: node test/smoke.mjs
 import assert from 'node:assert/strict';
-import { hordeSize, headShare, HORDE_MAX, ACTS, CLASSES, CLASS_ORDER, ENEMIES, BOSSES, MINIONS, SLOTS, rollItem, itemName, itemPower, itemPrice, isBossFloor, xpNeed } from '../src/data.js';
+import { BAND, bandOf, hordeSize, headShare, HORDE_MAX, ACTS, CLASSES, CLASS_ORDER, ENEMIES, BOSSES, MINIONS, SLOTS, rollItem, itemName, itemPower, itemPrice, isBossFloor, xpNeed } from '../src/data.js';
 import { generate, townMap, rng32 } from '../src/dungeon.js';
 import { UI } from '../src/i18n.js';
 import * as STORY from '../src/story.js';
@@ -69,6 +69,9 @@ for (const id of CLASS_ORDER) {
 }
 ok(hordeSize(1, 1) === 1 && hordeSize(2, 1) === 2 && hordeSize(3, 1) === 3, 'the horde starts with one and grows with the first levels');
 for (let l = 1; l < 80; l++) for (let r = 1; r <= 10; r++) { const n = hordeSize(l, r); ok(n >= 1 && n <= HORDE_MAX && hordeSize(l + 1, r) >= n && hordeSize(l, r + 1) >= n, `horde at ${l}/${r}`); ok(n === HORDE_MAX || (n + 1) * headShare(n + 1) > n * headShare(n), 'one more is always better'); }
+for (const b of BAND) { both(b.name, 'guest ' + b.type); both(b.desc, 'guest desc ' + b.type); ok(MINIONS[b.type], 'guest ' + b.type); }
+ok(bandOf(3, 1).join() === 'skelly,skelly,skelly' && bandOf(3, 3).includes('bhound') && new Set(bandOf(7, 14)).size === 5, 'new guests come as soon as they may'); ok(bandOf(4, 20, 31).length === 4 && bandOf(6, 20, 1 | 4).every((t) => t !== 'skelly' && t !== 'lampghost') && bandOf(5, 2, 1).every((t) => t === 'skelly'), 'who is told to stay at home does, but somebody always comes');
+for (let l = 1; l < 40; l++) for (let a = 0; a < 32; a++) ok(bandOf(12, l, a).length === 12 && bandOf(12, l, a).every((t) => BAND.find((b) => b.type === t).lv <= l), `band at ${l}/${a}`);
 ok(CLASSES.shifter.forms.panda, 'the shapeshifter can become a panda');
 for (const a of ACTS) {
   both(a.name, 'act ' + a.id);

@@ -1,9 +1,11 @@
 // Glimmerdeep – recorded voices (sounds/voices.mp3; sources in sounds/CREDITS.md). Who has none, or while the file is still on its way, uses the throat from voices.js.
 import { CUTS } from './cuts.js';
-const MAN = { ho: 'm01 m03 m11 m14 m13', big: 'm05 m10 m02 m12', ow: 'm02 m04 m06 m08 m09', ouch: 'm07 m10 m15', dead: 'm15 m05' }, WOMAN = { ho: 'f3 f2', big: 'f3 f1 f5', ow: 'f2 f1 f3', ouch: 'f5 f7 f6', dead: 'f4 f7' };
+const MAN = { ho: 'm01 m03 m11 m14 m13', big: 'm05 m10 m02 m12', ow: 'm02 m04 m06 m08 m09', ouch: 'm07 m10 m15', dead: 'm15 m05' };
+// the women shout short and hard, like somebody swinging something heavy: brief efforts, pitched up, a little quieter than the men
+const WOMAN = { ho: 'm11 m02 m14', big: 'm03 m14 m13', ow: 'm02 m08 m09', ouch: 'm04 m07', dead: 'm15' }, SOFT = 0.75;
 /** throat: [how fast it is played, { feeling: which takes }] */
 export const WHO = {
-  h_necro: [0.9, WOMAN], h_sorc: [1.07, WOMAN], h_rogue: [0.98, WOMAN], h_knight: [0.77, MAN], h_monk: [0.88, MAN], h_shifter: [0.82, MAN], h_ninja: [1, MAN],
+  h_necro: [1.12, WOMAN], h_sorc: [1.24, WOMAN], h_rogue: [1.18, WOMAN], h_knight: [0.77, MAN], h_monk: [0.88, MAN], h_shifter: [0.82, MAN], h_ninja: [1, MAN],
   ghoul: [0.92, { see: 'monster_20 monster_07', atk: 'roar_02 grunt_05 monster_15', hurt: 'grunt_03 hurt_05', die: 'die_03 die_02' }],
   hound: [0.8, { see: 'snarl2 snarl1', atk: 'barking_01 barking_02 snarl2', hurt: 'hurt_01 hurt_03', die: 'howl' }],
   crystal: [0.66, { see: 'monster_09', atk: 'grunt_08 monster_07', hurt: 'grunt_08', die: 'roar_06' }],
@@ -40,6 +42,6 @@ export const takesReady = () => !!tape;
 export function take(ac, out, who, act) {
   const w = tape && Object.hasOwn(WHO, who) ? WHO[who] : null, l = w && (w[1][act] || (act === 'idle' && w[1].see)); if (!l) return 0;
   const all = l.split(' '), key = who + act; let n = all[Math.floor(Math.random() * all.length)]; if (all.length > 1 && n === before.get(key)) n = all[(all.indexOf(n) + 1) % all.length]; before.set(key, n); const c = CUTS[n]; if (!c) return 0;
-  const s = ac.createBufferSource(), g = ac.createGain(), rate = w[0] * (0.94 + Math.random() * 0.12) * (act === 'idle' || act === 'dead' ? 0.92 : 1), t = ac.currentTime; s.buffer = tape; s.playbackRate.value = rate; g.gain.value = 0.62 * FEEL[act] * (BIG.test(who) ? 2.1 : 1) * (0.88 + Math.random() * 0.24);
+  const s = ac.createBufferSource(), g = ac.createGain(), rate = w[0] * (0.94 + Math.random() * 0.12) * (act === 'idle' || act === 'dead' ? 0.92 : 1), t = ac.currentTime; s.buffer = tape; s.playbackRate.value = rate; g.gain.value = 0.62 * FEEL[act] * (BIG.test(who) ? 2.1 : w[1] === WOMAN ? SOFT : 1) * (0.88 + Math.random() * 0.24);
   s.connect(g); g.connect(out); s.start(t, Math.max(0, c[0] - 0.02), c[1] + 0.09); return c[1] / rate;
 }

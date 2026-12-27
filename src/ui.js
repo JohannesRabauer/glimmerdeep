@@ -1,8 +1,8 @@
 // Glimmerdeep – HUD, menus, dialogs, title screen. Talks to the game through the api passed to initUI.
-import { ENEMIES, deepOf, FLOORS_PER_ACT as FPA, MODES, CLASSES, CLASS_ORDER, HERO_NAMES, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, temperPrice, orderPrice, xpNeed } from './data.js';
+import { BAND, ENEMIES, deepOf, FLOORS_PER_ACT as FPA, MODES, CLASSES, CLASS_ORDER, HERO_NAMES, ACTS, RARITY, SLOTS, AFFIX, MAX_RANK, CAMPAIGN_FLOORS, floorOfPage, WAYS, zoneName, itemPower, itemPrice, potionPrice, bagPrice, temperPrice, orderPrice, xpNeed } from './data.js';
 import * as STORY from './story.js';
 import { tr, L, getLang } from './i18n.js';
-import { drawMugshot, drawPortrait, itemIcon } from './sprites.js';
+import { drawMugshot, drawPortrait, drawCreature, wardenGear, itemIcon } from './sprites.js';
 import { PASSIVES, PASSIVE_MAX, SKILLS, skillOf, runeOn } from './tree.js';
 import { RUNES, SLOT_LEVEL, runeLevel } from './skills.js';
 import { BOX, LAMPS, ROOTS, shy, treeArt } from './bough.js';
@@ -439,7 +439,7 @@ const PANELS = {
       const lv = (k) => (k ? runeLevel(s0, k) : s0.unlock), ok = (k) => P.level >= Math.max(lv(k), s0.unlock), name = (k) => (k ? L(RUNES[skSel][k - 1].name) : tr('rune_none')), desc = (k) => (k ? L(RUNES[skSel][k - 1].desc) : L(s0.desc));
       const rune = (k) => `<button class="rune${n === k && open(s0) ? ' on' : ''}${look === k ? ' look' : ''}${ok(k) ? '' : ' dim'}" data-act="rune:${skSel}:${k}"><i class="gem g${k}"></i><span><b>${shy(name(k))}${k && fresh(lv(k)) ? ' <i class="dot"></i>' : ''}</b>${ok(k) ? '' : `<small>${tr('locked', { n: lv(k) })}</small>`}<em>${desc(k)}</em></span></button>`;
       const put = !open(s0) ? `<p class="hint">🔒 ${tr('locked', { n: s0.unlock })}</p>` : at === skSlot ? `<p class="onkey">✓ ${tr('on_key', { n: keys[at] })}</p>` : `<button class="btn go wide" data-act="put:${skSel}">${tr(at >= 0 ? 'swap_key' : 'put_key', { n: keys[skSlot], s: L(all.find((q) => q.id === P.load[skSlot]).name) })}</button>`;
-      side = `<div class="skhead"><span class="glass big${open(s0) ? ' lit' : ''}">${sign(s0.id)}</span><div><b>${L(s0.name)}</b><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small></div></div>${put}${skSel === 'buddy' && at >= 0 ? `<p class="horde">${sign('bone')} ${tr('horde_now', { n: A.hordeMax() })}</p>` : ''}<h3 class="treeh">${tr('runes')}</h3><div class="runes">${[0, 1, 2, 3, 4].map(rune).join('')}</div><p class="rdesc"><b>${name(look)}</b> ${desc(look)}</p>`;
+      side = `<div class="skhead"><span class="glass big${open(s0) ? ' lit' : ''}">${sign(s0.id)}</span><div><b>${L(s0.name)}</b><small>${tr('cost', { n: s.cost })} · ${tr('cd', { n: s.cd })}</small></div></div>${put}${skSel === 'buddy' && at >= 0 ? `<p class="horde">${sign('bone')} ${tr('horde_now', { n: A.hordeMax() })}</p><p class="hint left">${tr('horde_who')}</p><div class="band">${BAND.map((b, i) => { const ok_ = P.level >= b.lv, come = ok_ && !(P.away & (1 << i)); return `<button class="guest${come ? ' on' : ''}" data-act="band:${i}" aria-pressed="${come}"${ok_ ? '' : ' disabled'}><img src="${guestFace(b.type)}" alt=""><span><b>${L(b.name)}</b><em>${ok_ ? L(b.desc) : tr('horde_from', { n: b.lv })}</em></span></button>`; }).join('')}</div>` : ''}<h3 class="treeh">${tr('runes')}</h3><div class="runes">${[0, 1, 2, 3, 4].map(rune).join('')}</div><p class="rdesc"><b>${name(look)}</b> ${desc(look)}</p>`;
     }
     const spent = P.ranks.some((r) => r > 1) || P.pas.some((r) => r > 0);
     return [tr('skills'), `${whose('skills')}<div class="sktree" style="--cls:${c.color || '#e8b04a'}"><p class="points"><span>${c.icon} ${L(c.name)} · ${tr('level', { n: P.level })}</span><b${P.points > 0 ? ' class="some"' : ''}>${tr('points', { n: P.points })}</b></p><div class="skcols"><div><div class="sslots">${slots}</div><div class="bough">${treeArt(all.map(open), all.map((s) => slotAt(s.id) >= 0), P.pas)}${lamps}${roots}</div></div><div id="skSide" data-id="${skPas ?? skSel}">${side}</div></div></div><p class="hint">${tr('rank_hint')}</p>${spent ? `<button class="btn wide" data-act="respec"${P.gold < A.respecCost() ? ' disabled' : ''}>${tr('respec', { n: A.respecCost() })}</button>` : ''}`];
@@ -563,6 +563,7 @@ function act1(a) {
     case 'skill': skSel = arg; skPas = skLook = null; { const at = P.load.indexOf(arg); if (at >= 0) skSlot = at; } sfx('ui'); render(); showSide(); return;
     case 'trait': skPas = +arg; sfx('ui'); render(); showSide(); return;
     case 'put': A.setSkill(skSlot, arg); break;
+    case 'band': A.setBand(+arg); break;
     case 'rune': { const s = skillOf(P.cls, arg); skLook = +arg2; if (P.level >= (skLook ? runeLevel(s, skLook) : s.unlock)) A.setRune(arg, skLook); else sfx('ui'); break; }
     case 'pas': A.pasUp(+arg); break;
     case 'respec': A.respec(); break;
@@ -688,6 +689,12 @@ function titleAct(a) {
 }
 function fullscreen() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); }
 
+/** A small picture of everybody the bone caller can raise. */
+const faceOf = new Map();
+function guestFace(type) {
+  let u = faceOf.get(type); if (u) return u; const k = document.createElement('canvas'); k.width = k.height = 104; const c = k.getContext('2d'); c.lineJoin = c.lineCap = 'round'; c.translate(type === 'skelly' ? 50 : type === 'bhound' ? 42 : 48, type === 'gcrow' ? 92 : 98); c.scale(2, 2);
+  drawCreature(c, type, '#fff', 0.7); if (type === 'skelly') wardenGear(c, 0.2, 1, 1, 0); u = k.toDataURL(); faceOf.set(type, u); return u;
+}
 export function initUI(api) {
   A = api; carveAll(document.body);
   const hold = (el, on, off) => { el.addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); on(e); }); if (off) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, off); };

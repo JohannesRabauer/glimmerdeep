@@ -5,8 +5,7 @@
 
 | Recording | Used for |
 |---|---|
-| [Female Hurt Grunts & Groans](https://opengameart.org/content/female-hurt-grunts-groans) by AuraVoice | the bone caller, the storm mage, the rogue |
-| [15 vocal male strain/hurt/pain/jump sounds](https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds) | the knight, the brawler, the shapeshifter, the ninja |
+| [15 vocal male strain/hurt/pain/jump sounds](https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds) | all seven heroes; the bone caller, the storm mage and the rogue are pitched up |
 | [80 CC0 creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | monsters |
 | [80 CC0 creture SFX #2](https://opengameart.org/content/80-cc0-creture-sfx-2) | monsters |
 | [Monster snarls](https://opengameart.org/content/monster-snarls) | bosses, the shadow hound, the panda |

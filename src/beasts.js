@@ -312,6 +312,56 @@ export function beasts({ E, P, RR, glow, flame, bolt, shade, rgba, teeth, INK, B
       E(c, -0.8, -28, 2.5, 2.7, '#120e18', null); E(c, 5, -28, 2.1, 2.6, '#120e18', null); E(c, -0.6, -27.8, 1, 1.1, '#7af0c0', null); E(c, 5.1, -27.8, 0.9, 1, '#7af0c0', null); P(c, [1.8, -25.6, 2.8, -27, 3.6, -25.6], '#120e18', null); for (let i = 0; i < 4; i++) line(c, [-0.8 + i * 1.7, -23.4, -0.8 + i * 1.7, -21.2], INK, 0.9); line(c, [-5, -33.6, -3.4, -31.4, -4.6, -30], dk, 0.9);
       c.save(); c.translate(11, -11 + w); c.rotate(0.24); body(c, (k) => { k.moveTo(-1.6, -3); k.lineTo(-1.9, -20); k.lineTo(0.4, -24.4); k.lineTo(1.9, -20); k.lineTo(1.3, -14.6); k.lineTo(2.1, -13.4); k.lineTo(1.6, -3); }, '#b9b4b0', (k) => { E(k, 0.4, -11, 1.4, 2, '#96603c', null); E(k, -1, -18, 1, 1.6, '#96603c', null); }, 1.4); RR(c, -3.8, -4, 7.6, 2, 0.8, '#7a5a34', INK, 1); RR(c, -1.1, -2, 2.2, 4.4, 0.8, WOOD, INK, 1); c.restore(); bone([6, -18.6, 11.6, -15.4, 11, -10.6 + w], 1.9); E(c, 11, -10 + w, 2, 2, BONE, INK, 1.2);
     },
+    // ---------------------------------------------------------------- the bone caller's other guests; all of them have the same green light in their eyes
+    // bone hound: still fetches, mostly shins
+    bhound(c, col, t) {
+      const w = sin(t * 14) * 4, dk = '#b3a88c', b = Math.abs(cos(t * 14)) * 1.2, bone = (pts, k = 2.1) => { P(c, pts, null, INK, k + 2.4, false); P(c, pts, null, BONE, k, false); }; c.save(); c.translate(0, -b);
+      for (const [x, o] of [[-9, -w], [8, w]]) { bone([x, -15, x - 2.6 + o * 0.4, -8, x + o, -1 + b], 1.8); }
+      curve(c, (k) => { k.moveTo(-12, -18); k.quadraticCurveTo(-20, -20, -23, -28 + sin(t * 9) * 3); }, BONE, 1.7); for (let i = 0; i < 3; i++) E(c, -15 - i * 3, -19.6 - i * 2.2, 1.5, 1.5, BONE, INK, 0.9);
+      body(c, (k) => { k.moveTo(-4, -20); k.quadraticCurveTo(3, -23, 11, -20.6); k.quadraticCurveTo(12, -12, 6, -8.4); k.quadraticCurveTo(-2, -9, -4, -20); }, '#1c1824', null, 1.5); for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(-2.4 + i * 3.6, -20.6); c.quadraticCurveTo(0.6 + i * 3.4, -14, -0.4 + i * 2.8, -9.4 - i * 0.3); c.strokeStyle = BONE; c.lineWidth = 1.6; c.stroke(); }
+      bone([-12, -18, -4, -20.6, 4, -22, 12, -21.6], 2.6); for (let i = 0; i < 6; i++) P(c, [-11 + i * 4, -19.6 - i * 0.6, -10 + i * 4, -24 - i * 0.6, -8 + i * 4, -20.4 - i * 0.6], BONE, INK, 0.9);
+      body(c, (k) => { k.moveTo(-14.6, -19); k.quadraticCurveTo(-9, -21.6, -7, -17); k.quadraticCurveTo(-8, -12, -12, -13); k.quadraticCurveTo(-15.6, -15, -14.6, -19); }, BONE, (k) => { E(k, -10.6, -15.4, 1.6, 1.5, INK, null); }, 1.5);
+      for (const [x, o] of [[-12, w], [11, -w]]) { bone([x, -15, x - 2.6 + o * 0.4, -8, x + 1 + o, -1 + b], 2.2); P(c, [x - 1 + o, 0.6 + b, x + o, -2 + b, x + 5 + o, 0.6 + b], BONE, INK, 1); }
+      bone([11, -21, 14, -26], 2.4); P(c, [9.6, -23.6, 16, -27.4, 17.4, -24.6, 11.4, -20.6], '#7a2a2a', INK, 1.2); E(c, 15.6, -22.6, 2, 2, '#e0b040', INK, 1);
+      const m = 1.6 + Math.abs(sin(t * 7)) * 3; P(c, [17, -25.4, 30, -24 + m * 0.6, 28.6, -21.8 + m, 18, -22 + m * 0.5], BONE, INK, 1.3); for (let i = 0; i < 4; i++) P(c, [20.4 + i * 2.3, -24 + m * 0.6, 21.2 + i * 2.3, -26.6 + m * 0.6, 22 + i * 2.3, -23.8 + m * 0.6], '#fff', INK, 0.5);
+      body(c, (k) => { k.moveTo(12, -29); k.bezierCurveTo(12, -36, 19, -37, 22, -33); k.lineTo(31, -29.6); k.quadraticCurveTo(33, -27, 30.6, -25.6); k.lineTo(19, -24.4); k.quadraticCurveTo(12.4, -24.6, 12, -29); }, BONE, (k) => { E(k, 13, -26, 4, 5, dk, null); E(k, 30.6, -28.4, 1.4, 1, INK, null); }, 1.8);
+      P(c, [13, -33, 9.4, -38, 16.4, -35.4], BONE, INK, 1.3); E(c, 19.4, -30.4, 2.7, 2.4, '#120e18', null); E(c, 19.8, -30.2, 1.2, 1.2, '#7af0c0', null); for (let i = 0; i < 4; i++) P(c, [21 + i * 2.3, -25.2, 22 + i * 2.3, -22.2, 23 + i * 2.3, -25.4], '#fff', INK, 0.5); glow(c, 19.8, -30, 8, '#7af0c0', 0.5); c.restore();
+    },
+    // lantern ghost: a watchwoman nobody ever relieved
+    lampghost(c, col, t) {
+      const b = sin(t * 3) * 2 - 3, w = sin(t * 4) * 2, veil = '#8fd8c0', dk = '#2f6a60', g = c.createLinearGradient(0, -42, 0, 0); g.addColorStop(0, veil); g.addColorStop(0.55, 'rgba(90,170,150,0.8)'); g.addColorStop(1, 'rgba(60,130,115,0.08)'); c.save(); c.translate(0, b);
+      body(c, (k) => { k.moveTo(-7, -30); k.bezierCurveTo(-9, -18, -12, -8, -17 + w, -1); k.quadraticCurveTo(-10, -5, -8 + w * 0.6, 1); k.quadraticCurveTo(-3, -5, 0, 0); k.quadraticCurveTo(4, -5, 8 - w * 0.6, 1); k.quadraticCurveTo(9, -14, 8, -30); }, g, (k) => { for (const x of [-4, 1, 5]) line(k, [x * 0.7, -26, x * 1.6 + w * 0.5, -3], 'rgba(47,106,96,0.6)', 1.2); }, 1.5, rgba(INK, 0.75));
+      P(c, [-8, -29, 0, -24, 9, -29, 11, -20, 0, -16, -11, -20], dk, INK, 1.4); E(c, 0.6, -20.4, 1.7, 1.7, '#e0b040', INK, 0.9);
+      body(c, (k) => { k.moveTo(-9, -28); k.bezierCurveTo(-13, -42, -4, -47, 2, -46); k.bezierCurveTo(11, -45, 13, -36, 9, -28); k.quadraticCurveTo(0, -23, -9, -28); }, dk, null, 1.8);
+      body(c, (k) => { k.moveTo(-3.6, -31); k.bezierCurveTo(-5, -40, 1, -42, 4, -41.4); k.bezierCurveTo(9.4, -40, 10, -34, 7.6, -30); k.quadraticCurveTo(2, -26.6, -3.6, -31); }, '#dff8ec', (k) => { E(k, -3, -31, 3, 5, '#a8dcc8', null); }, 1.2);
+      for (const x of [0.8, 6]) { E(c, x, -35.4, 1.5, 2, '#123a34', null); E(c, x + 0.2, -35.2, 0.7, 0.9, '#7af0c0', null); } line(c, [2.2, -31.4, 5, -31.8], '#123a34', 1); P(c, [-3.4, -38, 0, -42, -1.6, -35], '#f2fffa', null);
+      const sw = sin(t * 2.6) * 0.16; limb(c, [6, -26, 12, -24, 17, -28 + w * 0.4], veil, 2.6); c.save(); c.translate(17.4, -28 + w * 0.4); c.rotate(sw); P(c, [0, 0, 0, 5], null, INK, 1.4, false); glow(c, 0, 11, 22, '#7af0c0', 0.75); P(c, [-4, 6.6, 0, 3.4, 4, 6.6], '#5a4a34', INK, 1.2); RR(c, -3.6, 6.6, 7.2, 9, 1, '#b8ffe2', INK, 1.3); E(c, 0, 11.6, 1.7, 2.8 + sin(t * 13) * 0.5, '#ffffff', null); line(c, [0, 6.8, 0, 15.4], INK, 0.8); RR(c, -4.4, 15.2, 8.8, 2, 0.8, '#5a4a34', INK, 1); c.restore(); c.restore();
+    },
+    // funeral guest: came for the food
+    feaster(c, col, t) {
+      const w = sin(t * 9) * 2.2, sk = '#8f9c86', d = shade(sk, 0.72), chew = Math.abs(sin(t * 5)) * 2.2, suit = '#2c2a38', b = Math.abs(sin(t * 9)) * 0.8; c.save(); c.translate(0, -b);
+      for (const [x, o] of [[-6, w], [6, -w]]) { limb(c, [x, -8, x + o * 0.5, -1.6 + b], suit, 4.4); E(c, x + 1.6 + o * 0.5, -1 + b, 4.4, 2.3, '#17151f', INK, 1.3); }
+      limb(c, [-11, -23, -17, -16, -15 + w * 0.6, -9], suit, 4.6); E(c, -15 + w * 0.6, -8, 3, 3, sk, INK, 1.4); claws(c, -15 + w * 0.6, -6, 0.6, 3, 3, '#e8e0c8', 2);
+      body(c, (k) => { k.moveTo(-12, -26); k.bezierCurveTo(-19, -14, -15, -5, 0, -4.6); k.bezierCurveTo(16, -5, 19, -14, 12, -26); k.quadraticCurveTo(0, -31, -12, -26); }, suit, (k) => { E(k, 3, -13, 11, 11, '#e4dccb', null); E(k, 5, -9, 8, 5, '#c9bfac', null); E(k, 1, -14, 2.6, 1.8, '#8a2f34', null); E(k, 6, -10, 1.7, 1.3, '#8a2f34', null); E(k, -12, -14, 4, 12, shade(suit, 0.7), null); }, 2);
+      for (let i = 0; i < 2; i++) E(c, 3.4, -11.6 + i * 4, 1, 1, '#e0b040', INK, 0.7);
+      body(c, (k) => { k.moveTo(-8, -28); k.bezierCurveTo(-12, -40, -3, -44, 3, -43.6); k.bezierCurveTo(12, -43, 14, -35, 12.6, -29); k.quadraticCurveTo(4, -21 + chew * 0.5, -8, -28); }, sk, (k) => { E(k, -6, -30, 5, 9, d, null); E(k, 7, -40, 4, 2, shade(sk, 1.18), null); }, 1.9);
+      P(c, [-1, -29.4, 13, -30.4, 11.6, -26 + chew, 1, -24.8 + chew], '#3a1418', INK, 1.4); for (let i = 0; i < 5; i++) P(c, [0.4 + i * 2.5, -29.6 - i * 0.16, 1.5 + i * 2.5, -26.6, 2.6 + i * 2.5, -29.8 - i * 0.16], BONE, INK, 0.6); for (let i = 0; i < 3; i++) P(c, [2.4 + i * 3, -25 + chew, 3.4 + i * 3, -27.6 + chew, 4.4 + i * 3, -25.4 + chew], BONE, INK, 0.6);
+      for (const [x, r] of [[1.6, 2.5], [8.4, 2.3]]) { E(c, x, -34.6, r, r, '#120e18', null); E(c, x + 0.4, -34.4, 1.2, 1.2, '#7af0c0', null); } P(c, [-1.6, -38.4, 4, -36.8], null, INK, 1.7, false); P(c, [11.6, -38.4, 6.4, -36.8], null, INK, 1.7, false); glow(c, 5, -34.4, 10, '#7af0c0', 0.35);
+      P(c, [3, -22.6, -2.6, -25.4, -2.6, -19.6], '#7a2a2a', INK, 1.1); P(c, [3, -22.6, 8.6, -25.4, 8.6, -19.6], '#7a2a2a', INK, 1.1); E(c, 3, -22.6, 1.5, 1.6, '#a83a3a', INK, 0.9);
+      c.save(); c.translate(0, -42); c.rotate(-0.16); RR(c, -9, -1.4, 18, 2.8, 1.2, '#17151f', INK, 1.3); RR(c, -5.6, -10, 11.2, 9.4, 1, '#17151f', INK, 1.5); P(c, [-5.4, -3, 5.4, -3], null, '#7a2a2a', 2, false); c.restore();
+      limb(c, [11, -23, 18, -18, 18, -12 + w * 0.5], suit, 4.6); P(c, [18, -9, 24, -21 + w * 0.5], null, INK, 4.6, false); P(c, [18, -9, 24, -21 + w * 0.5], null, BONE, 2.4, false); E(c, 24.6, -22.4 + w * 0.5, 2.6, 2.3, BONE, INK, 1.2); E(c, 18.4, -11 + w * 0.5, 3, 3, sk, INK, 1.4); c.restore();
+    },
+    // gallows crow: knows everybody's last words, repeats them at bad moments
+    gcrow(c, col, t) {
+      const f = sin(t * 13), y = -20 + sin(t * 6.5) * 2, bl = '#2a2c40', dk = '#171826', hi = '#4c5878'; c.save(); c.translate(0, y);
+      const wing = (s, q, fill) => { body(c, (k) => { k.moveTo(-3, -5); k.quadraticCurveTo(-6 * s, -14 - q * 12, -20 * s - 3, -13 - q * 15); k.lineTo(-17 * s - 3, -8 - q * 10); k.lineTo(-19 * s - 4, -5 - q * 8); k.lineTo(-14 * s - 3, -2 - q * 5); k.lineTo(-14 * s - 4, 2 - q * 3); k.quadraticCurveTo(-6, 4, 4, 1); }, fill, (k) => { line(k, [-3, -4, -16 * s - 3, -10 - q * 12], hi, 1.1); line(k, [-3, -1, -14 * s - 3, -4 - q * 7], hi, 0.9); }, 1.6); };
+      wing(-0.8, f, dk); P(c, [-8, 0, -21, 1 + f, -19, 4 + f, -22, 6 + f, -7, 6], dk, INK, 1.5);
+      for (const x of [0, 4]) { P(c, [x, 6, x - 1, 11], null, INK, 2, false); P(c, [x - 3, 12.4, x - 1, 11, x + 2, 12.6], null, '#a8842e', 1.4, false); }
+      body(c, (k) => { k.moveTo(-10, 2); k.bezierCurveTo(-8, -8, 4, -10, 9, -5); k.bezierCurveTo(10, 4, 2, 9, -10, 2); }, bl, (k) => { E(k, 1, 5, 9, 3.4, dk, null); }, 1.7);
+      body(c, (k) => { k.moveTo(3, -4); k.bezierCurveTo(1, -14, 9, -17, 13, -13); k.quadraticCurveTo(16, -9, 11, -3); }, bl, (k) => { E(k, 7, -13, 4, 1.6, hi, null); }, 1.7); P(c, [13, -13.4, 24, -8.4, 13.4, -8.2], '#c9a24a', INK, 1.3); P(c, [13.4, -8.6, 20.6, -7 + Math.abs(f) * 1.4, 12.6, -6], '#a07a30', INK, 1.1);
+      E(c, 10.4, -11.4, 2.2, 2.2, '#120e18', null); E(c, 10.8, -11.4, 1.3, 1.3, '#7af0c0', null); glow(c, 10.8, -11.4, 8, '#7af0c0', 0.5);
+      P(c, [2.4, -5.6, 11, -1.6], null, INK, 3.8, false); P(c, [2.4, -5.6, 11, -1.6], null, '#c9b48a', 2, false); P(c, [8, -2.6, 7, 6], null, INK, 3, false); P(c, [8, -2.6, 7, 6], null, '#c9b48a', 1.5, false); wing(1, f, bl); c.restore();
+    },
     // ---------------------------------------------------------------- the five guardians
     // the Carrion Mother: a crown of ribs, a stolen cloak, and the brood that lives in it
     ratmother(c, col, t) {
