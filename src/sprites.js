@@ -266,7 +266,7 @@ function belt(c, g) { c.save(); torsoPath(c); c.clip(); P(c, [-10, -12.5, 10, -1
 /** The same hero as a model. o.yaw: where he looks; without it he is turned a little to the side of o.face. */
 function hero3D(c, cls, o) {
   if (!people3D()) return false; const f = o.face || 1, t = o.t || 0;
-  if (o.form) { shadow(c, o.form === 'panda' ? 25 : 17); return figure(c, o.form === 'panda' ? 'panda' : 'firefox', '#fff', t, { face: f, yaw: o.yaw, moving: o.moving, atk: o.slam > 0 ? o.slam : o.atk, slam: o.slam > 0 }); }
+  if (o.form) { shadow(c, o.form === 'panda' ? 25 : 17); return figure(c, o.form === 'panda' ? 'panda' : 'firefox', '#fff', t, { face: f, yaw: o.yaw, go: o.go, moving: o.moving, atk: o.slam > 0 ? o.slam : o.atk, slam: o.slam > 0 }); }
   const C = o.pal ? { ...HERO[cls], ...o.pal } : HERO[cls], g = o.gear || {}, W = g.weapon, wg = itemGlow(W), hg = g.hat && itemGlow(g.hat); shadow(c, 13);
   const ok = CAST.hero(c, cls, C, o, { aL: g.armor ? lookOf(g.armor) : -1, hL: g.hat ? lookOf(g.hat) : -1, wB: W ? W.base % 2 : 0 }, { wg, ag: g.armor && itemGlow(g.armor), hg, cg: g.charm ? itemGlow(g.charm) || '' : undefined });
   if (ok && W && W.rar >= 2) { const a = o.yaw ?? Math.PI / 4 + 0.55 * f, x = -0.32 * Math.cos(a) + 0.2 * Math.sin(a), z = 0.32 * Math.sin(a) + 0.2 * Math.cos(a), gx = (x - z) * 32, gy = (x + z) * 16 - 14; glow(c, gx, gy, W.rar === 3 ? 17 : 12, wg, 0.32 + Math.sin(t * 5) * 0.08); if (W.rar === 3) for (let i = 0; i < 3; i++) { const k = (t * 1.3 + i / 3) % 1; star(c, gx + Math.sin(i * 9 + t * 3) * 6, gy - k * 20, 2.2 * (1 - k), wg, null); } }
