@@ -48,10 +48,10 @@ function weather(m, dt) {
 // ---------------------------------------------------------------- WebGL
 /** high: everything. lite: for phones, with shorter rays and without mirrors. */
 const LEVELS = {
-  high: { OCT: 4, MARCH: 30, SUNSTEPS: 9, SH1: 13, SH2: 8, MIRROR: 40, AIR: 6, lights: 14, shadows: 5, drops: 1 },
-  lite: { OCT: 3, MARCH: 20, SUNSTEPS: 7, SH1: 9, SH2: 6, MIRROR: 0, AIR: 4, lights: 9, shadows: 3, drops: 0.5 },
+  high: { OCT: 4, SUNSTEPS: 9, SH1: 13, SH2: 8, MIRROR: 40, AIR: 6, lights: 14, shadows: 5, drops: 1 },
+  lite: { OCT: 3, SUNSTEPS: 7, SH1: 9, SH2: 6, MIRROR: 0, AIR: 4, lights: 9, shadows: 3, drops: 0.5 },
 };
-const NAMES = ['GEO-1', 'LIT', 'MASK', 'BLUR', 'REF', 'VOL', 'DOWN', 'FIN', 'SKY', 'RING'], layers = ['marks', 'stand', 'glow', 'base'], more = ['figs', 'feet'], half = /base|feet/; // more: only needed while the picture is put together
+const NAMES = ['GEO-1', 'LIT', 'MASK', 'BLUR', 'NEAR', 'WIDE', 'REF', 'VOL', 'DOWN', 'FIN', 'SKY', 'RING'], layers = ['marks', 'stand', 'glow', 'base'], more = ['figs', 'feet'], half = /base|feet/; // more: only needed while the picture is put together
 let gl, cv, main, cutting = null, prog = null, kits = {}, built = '', aim = '', wait = null, tex = {}, fb = {}, size = '', scale = 1, T, bolt = 0, nextBolt = 6, dtNow = 0.016, broken = 0;
 /** Where light stops getting brighter: [ground from, how hard, figures from, how hard]; what lies over figures: [effects on them, effects as a whole, haze and bloom on them]. */
 const TUNE = { knee: [0.2, 3.4, 0.14, 3], glow: [0.18, 0.7, 0.15] };
@@ -91,14 +91,14 @@ function target(name, w, h, n = 1, fmt = gl.RGBA16F) { w = Math.max(1, w); h = M
 function resize() {
   for (const o of Object.values(fb)) { o.t.forEach((t) => gl.deleteTexture(t)); gl.deleteFramebuffer(o.f); } fb = {}; const w = cv.width = Math.round(main.width * scale), h = cv.height = Math.round(main.height * scale);
   for (const l of [...layers, ...more]) { const k = half.test(l) ? 0.5 : scale; L2[l].canvas.width = Math.ceil(main.width * k); L2[l].canvas.height = Math.ceil(main.height * k); }
-  target('geo', w, h, 1, gl.RGBA32UI); target('lit', w, h, 2); target('ref', w, h); target('rip', w >> 1, h >> 1); target('vol', w >> 2, h >> 2); target('volb', w >> 2, h >> 2); for (const n of ['puff', 'puffb']) target(n, w >> 1, h >> 1); for (const n of ['body', 'bodyb']) target(n, w >> 2, h >> 2); for (let i = 1; i <= 4; i++) target('b' + i, w >> (i + 1), h >> (i + 1));
+  target('geo', w, h, 1, gl.RGBA32UI); target('lit', w, h, 2); target('ref', w, h); target('rip', w >> 1, h >> 1); for (const n of ['near', 'wide']) target(n, Math.ceil(w / 8), Math.ceil(h / 8)); target('vol', w >> 2, h >> 2); target('volb', w >> 2, h >> 2); for (const n of ['puff', 'puffb']) target(n, w >> 1, h >> 1); for (const n of ['body', 'bodyb']) target(n, w >> 2, h >> 2); for (let i = 1; i <= 4; i++) target('b' + i, w >> (i + 1), h >> (i + 1));
 }
 function pass(name, out, uni, tx, count = 0) {
   const { p, u } = prog[name]; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null); gl.viewport(0, 0, out ? out.w : cv.width, out ? out.h : cv.height); let n = 0;
   if (u.tNoise) tx = { ...tx, tNoise: tex.noise };
   for (const k in tx) if (u[k]) { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, tx[k]); gl.uniform1i(u[k].loc, n++); }
   for (const k in u) { const q = u[k], v = uni[k]; if (v == null) continue; if (q.type === gl.INT) gl.uniform1i(q.loc, v); else if (q.type === gl.FLOAT) gl.uniform1f(q.loc, v); else if (q.type === gl.FLOAT_VEC2) gl.uniform2fv(q.loc, v); else if (q.type === gl.FLOAT_VEC3) gl.uniform3fv(q.loc, v); else if (q.type === gl.FLOAT_VEC4) gl.uniform4fv(q.loc, v); }
-  if (prof && name.slice(0, 3) !== 'GEO') { lookTest.finish(out); const a = performance.now(); draw(count); lookTest.finish(out); prof[name] = (prof[name] || 0) + performance.now() - a; } else draw(count);
+  if (prof) { const x = gl.getExtension('EXT_disjoint_timer_query_webgl2'), c = gl.createQuery(); gl.beginQuery(x.TIME_ELAPSED_EXT, c); draw(count); gl.endQuery(x.TIME_ELAPSED_EXT); prof.push([name + (count ? '' : ' ' + (out ? out.w : 'screen')), c]); } else draw(count);
 }
 const draw = (count) => (count ? gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count) : gl.drawArrays(gl.TRIANGLES, 0, 3));
 let prof = null;
@@ -194,7 +194,8 @@ const painter = {
     pass('MASK', fb.puff, { ...com, uRes: [fb.puff.w, fb.puff.h], uBody: 0 }, { tStand: tex.stand }); blur(fb.puff, fb.puffb, Math.max(0.35, zoom * 0.42)); pass('MASK', fb.body, { ...com, uRes: [fb.body.w, fb.body.h], uBody: 1 }, { tStand: tex.stand }); blur(fb.body, fb.bodyb, Math.max(0.4, zoom * 0.62));
     pass('GEO' + styleOf(m), fb.geo, com, { ...map, tMarks: tex.marks, tRip: fb.rip.t[0] });
     pass('LIT', fb.lit, com, { ...map, tG: fb.geo.t[0], tStand: tex.stand, tBase: tex.base, tPuff: fb.puff.t[0], tBody: fb.body.t[0] });
-    pass('REF', fb.ref, com, { tLit: fb.lit.t[0], tNor: fb.lit.t[1], tStand: tex.stand, tBase: tex.base, tGlow: tex.glow });
+    if (Q.MIRROR) { pass('NEAR', fb.near, {}, { tStand: tex.stand, tNor: fb.lit.t[1] }); pass('WIDE', fb.wide, com, { tA: fb.near.t[0] }); }
+    pass('REF', fb.ref, com, { tNear: fb.wide.t[0], tLit: fb.lit.t[0], tNor: fb.lit.t[1], tStand: tex.stand, tBase: tex.base, tGlow: tex.glow });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     sky('SKY', fb.ref, 0, 1, RAIN, wetK, 1.5); sky('SKY', fb.ref, 5, 1, DRIP, wetK, 1.6); sky('SKY', fb.ref, 0, 0, RAIN, wetK, 1.1); sky('SKY', fb.ref, 5, 0, DRIP, wetK, 1.8);
     sky('SKY', fb.ref, 1, 0, 1700 * W.snow, wetK, 1.1); sky('SKY', fb.ref, 2, 0, 260 * W.ember, [2.6, 0.8, 0.16]); sky('SKY', fb.ref, 3, 0, 240 * W.mote, W.motec, 0.75); sky('SKY', fb.ref, 4, 0, 90 * W.leaf, wetK);
@@ -211,7 +212,7 @@ const STEPS = [['high', 1.9], ['high', 1.3], ['high', 0.9], ['lite', 0.9], ['lit
 let step = 0, home = null, lastT = 0, sum = 0, cnt = 0, before = 0, rest = 90, hold = false, chosen = '';
 function off() { if (G.look) { G.look = null; stage.on = null; } if (cv) cv.style.display = 'none'; }
 function pace(t) {
-  const d = t - lastT; lastT = t; if (d > 250 || d <= 0) return; dtNow = Math.min(0.05, d / 1000); if (!G.look || hold || document.hidden) return; if (rest > 0) { rest--; return; }
+  const d = t - lastT; lastT = t; if (d > 250 || d <= 0) return; dtNow = Math.min(0.05, d / 1000); if (!G.look || hold || document.hidden) return; if (G.slow) { sum = cnt = 0; rest = Math.max(rest, 10); return; } if (rest > 0) { rest--; return; }
   sum += d; if (++cnt < 80) return; const ms = sum / cnt; sum = cnt = 0;
   if (before) { if (ms > before * 0.93) { step--; hold = true; } before = 0; if (hold) { rest = 60; return; } } // fewer pixels did not help, so the picture was not to blame
   if (ms > 20.5 && step < STEPS.length - 1 && (step < STEPS.length - 2 || ms > 40)) { before = ms; step++; rest = 60; }
@@ -232,4 +233,4 @@ function tick() {
 }
 export function startLook() { main = document.getElementById('game'); open(); if (gl) { const want = G.settings.gfx || 'auto'; if (want !== 'off') build(want === 'auto' ? (window.matchMedia('(pointer: coarse)').matches ? 'lite' : 'high') : want); } G.eye = tick; }
 /** For testing: fixed weather, and lightning on demand. */
-export const lookTest = { TUNE, sky: (n) => { fixed = n; place = null; }, bolt: (v) => { bolt = v; }, finish: (out) => { gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null); if (out) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4)); else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }, prof: (on) => { const p = prof; prof = on ? {} : null; return p; }, info: () => ({ built, scale, step, wait: !!wait, stone: prog && Object.keys(prog).filter((k) => /GEO/.test(k)).join(' '), noGl: !!G.noGl, on: !!G.look }), W: now };
+export const lookTest = { TUNE, sky: (n) => { fixed = n; place = null; }, bolt: (v) => { bolt = v; }, finish: (out) => { gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null); if (out) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4)); else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }, /** How long the graphics card works on every step, in thousandths of a second per picture: prof(true), some pictures, then await prof(false, pictures). */ prof: async (on, n = 1) => { const p = prof; prof = on ? [] : null; const r = {}; if (on || !p) return r; for (const [k, c] of p) { for (let i = 0; i < 200 && !gl.getQueryParameter(c, gl.QUERY_RESULT_AVAILABLE); i++) await new Promise((f) => setTimeout(f, 10)); r[k] = (r[k] || 0) + gl.getQueryParameter(c, gl.QUERY_RESULT) / 1e6 / n; gl.deleteQuery(c); } return r; }, info: () => ({ built, scale, step, wait: !!wait, stone: prog && Object.keys(prog).filter((k) => /GEO/.test(k)).join(' '), noGl: !!G.noGl, on: !!G.look }), W: now };

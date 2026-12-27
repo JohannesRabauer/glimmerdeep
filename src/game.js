@@ -2263,7 +2263,7 @@ function draw(dt) {
     c.save(); c.translate(sx, sy - (G.waves.length ? lift(G.waves, o.x, o.y) : 0));
     if (it.k === 8) { drawSpike(c, o); c.restore(); return; }
     if (it.k === 9) { c.globalAlpha = 0.42 * (1 - o.t / o.dur); S.drawHero(c, o.cls, { t: G.t, moving: true, face: o.face, atk: 0.5, form: o.form, gear: o.gear }); c.globalAlpha = 1; c.restore(); return; }
-    if (it.k === 1) { S.drawProp(c, o, G.t, G); if (o.kind === 'npc' && taleOf(o.id)) S.drawTaleMark(c, G.t + o.x); if (o.id === 'oma' && goal === o) S.goalMark(c, -70, G.t); }
+    if (it.k === 1) { if (S.KEEP[o.kind] && !o.goal) S.kept(c, o, 1, S.KEEP[o.kind], (c) => S.drawProp(c, o, G.t, G), S.THING); else S.drawProp(c, o, G.t, G); if (o.kind === 'npc' && taleOf(o.id)) S.drawTaleMark(c, G.t + o.x); if (o.id === 'oma' && goal === o) S.goalMark(c, -70, G.t); }
     else if (it.k === 2) drawEnemy(c, o);
     else if (it.k === 3) drawMinion(c, o);
     else if (it.k === 7) drawCorpse(c, o);
@@ -2514,7 +2514,10 @@ function drawEnemy(c, e) {
   if (sq > 0 && e.hx != null) c.translate((e.hx - e.hy) * sq * 5, 0);
   if (e.stag > 0 && !(e.frzT > 0)) { c.translate(0, -11 * sc); c.rotate(Math.sin(G.rt * 26) * 0.22); c.translate(0, 11 * sc); }
   if (e.hexT > 0) { c.save(); c.scale(1.5, 1.5); S.drawProp(c, { kind: 'hen', x: 0, y: 0, face: e.face, run: 1, t: e.t }, G.t * 1.6 + e.x, G); c.restore(); }
-  else S.drawCreature(c, d.shape, d.color, e.stunT > 0 || e.sleepT > 0 ? 0 : e.t, { scale: sc, face: e.face });
+  else { // a pack of the same kind shares four pictures, each in another phase, and whoever looks the other way is their mirror image; whoever is one of a kind has its own
+    const still = e.stunT > 0 || e.sleepT > 0, n = e.hx0 == null ? -1 : Math.abs(Math.floor(e.hx0 * 7 + e.hy0 * 13)) % 4, t = still ? 0 : n < 0 ? e.t : G.t + n * 1.7;
+    c.save(); c.scale(e.face, 1); S.kept(c, n < 0 && !still ? e : [d.shape, d.color, Math.round(sc * 9), still ? 's' : n].join(), sc * S.towerOf(d.shape), e.awake ? 26 : 60, (c) => S.drawCreature(c, d.shape, d.color, t, { scale: sc })); c.restore();
+  }
   if (e.voodoo > 0) for (let i = 0; i < 4; i++) S.poly(c, [Math.cos(i * 1.7) * 16 * sc, -14 * sc + Math.sin(i * 1.7) * 15 * sc, Math.cos(i * 1.7) * 5 * sc, -14 * sc + Math.sin(i * 1.7) * 5 * sc], null, '#e8d8ff', 1.8, false);
   if (e.frzT > 0) { c.globalAlpha = 0.62; S.poly(c, [-13 * sc, 0, -15 * sc, -22 * sc, -6 * sc, -37 * sc, 7 * sc, -38 * sc, 15 * sc, -24 * sc, 13 * sc, 0], '#bfeaff', '#eafaff', 1.5); c.globalAlpha = 0.8; S.poly(c, [-8 * sc, -6 * sc, -4 * sc, -30 * sc], null, '#ffffff', 1.5, false); S.poly(c, [4 * sc, -10 * sc, 8 * sc, -26 * sc], null, '#ffffff', 1, false); c.globalAlpha = 1; }
   if (e.burnT > 0) { const op = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; S.glow(c, 0, -14 * sc, 22 * sc, '#ff7a2a', 0.5 + Math.sin(G.rt * 18) * 0.15); c.globalCompositeOperation = op; }
@@ -2576,7 +2579,7 @@ function drawMinion(c, m) {
   }
   if (m.atk > 0 && m.ha != null) { const q = Math.sin(Math.min(1, m.atk) * Math.PI) * (m.def.slam ? 6 : 11); c.translate((Math.cos(m.ha) - Math.sin(m.ha)) * q, (Math.cos(m.ha) + Math.sin(m.ha)) * q * 0.5 - q * 0.5); }
   if (m.type === 'shadow') { c.globalAlpha = 0.6; S.drawHero(c, 'ninja', { t: m.t, moving: true, face: m.face, atk: m.atk > 0 ? 1 - m.atk : 0 }); c.globalAlpha = 1; }
-  else { const sc = m.type === 'bonegiant' ? 1.9 : 0.88 + (m.seed || 0) * 0.16; S.shadow(c, 11 * sc); if (m.rage > 0) { c.globalAlpha = Math.min(1, m.rage) * 0.7; S.ell(c, 0, 0, 13 * sc, 6 * sc, null, '#7af0c0', 1.8); S.glow(c, 0, -20 * sc, 20 * sc, '#7af0c0', 0.35); c.globalAlpha = 1; } c.save(); c.scale(1 + m.flash * 0.15, 1 - m.flash * 0.1); S.drawCreature(c, 'skelly', '#fff', m.mv || m.atk > 0 ? m.t : m.t * 0.12, { scale: sc, face: m.face }); if (m.horde) S.wardenGear(c, m.seed, sc * m.face, sc, G.t + m.seed * 9); c.restore(); if (m.hp < m.maxHp * (m.horde ? 0.6 : 1)) hpBar(c, -36 * sc, m.hp / m.maxHp, 24, '#7ee58a'); }
+  else { const sc = m.type === 'bonegiant' ? 1.9 : 0.88 + (m.seed || 0) * 0.16; S.shadow(c, 11 * sc); if (m.rage > 0) { c.globalAlpha = Math.min(1, m.rage) * 0.7; S.ell(c, 0, 0, 13 * sc, 6 * sc, null, '#7af0c0', 1.8); S.glow(c, 0, -20 * sc, 20 * sc, '#7af0c0', 0.35); c.globalAlpha = 1; } c.save(); c.scale(1 + m.flash * 0.15, 1 - m.flash * 0.1); const go = m.mv || m.atk > 0, gear = m.horde ? Math.floor(m.seed * 6) : -1; c.scale(m.face, 1); S.kept(c, [m.type, gear, !!go].join(), sc, go ? 26 : 60, (c) => { S.drawCreature(c, 'skelly', '#fff', (G.t + gear * 1.3) * (go ? 1 : 0.12), { scale: sc }); if (m.horde) S.wardenGear(c, m.seed, sc, sc, G.t + gear * 1.5); }); c.restore(); if (m.hp < m.maxHp * (m.horde ? 0.6 : 1)) hpBar(c, -36 * sc, m.hp / m.maxHp, 24, '#7ee58a'); }
 }
 
 // ------------------------------------------------------------------ shop / inventory actions
@@ -2692,7 +2695,8 @@ function advance(dt) {
 function background() { const now = performance.now(); if (now - drawnT < 200 || G.mode !== 'play' || !P) return; let dt = Math.min(0.5, (now - lastT) / 1000); lastT = now; while (dt > 0.001 && G.mode === 'play' && P) { advance(Math.min(0.05, dt)); dt -= 0.05; } }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (now - lastT < 9.5 && now >= lastT) return; // a 144 Hz screen gets every second picture: twice the work would show nothing new
+  // a 144 Hz screen gets every second picture: twice the work would show nothing new. Behind an open menu, or while another window is being used, half as many will do
+  G.slow = G.mode === 'play' && !!P && !ui.film() && (ui.blocking() || !document.hasFocus()); if (now - lastT < (G.slow ? 30 : 9.5) && now >= lastT) return;
   const dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; drawnT = performance.now(); G.rt += dt;
   pollPads(dt); setMusic(tune());
   if (G.mode !== 'play' || !P) return;

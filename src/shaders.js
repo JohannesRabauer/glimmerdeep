@@ -54,11 +54,13 @@ float cover(vec2 p){ return uCover*smoothstep(.62-uCover*.5,.86-uCover*.5,fbm(p*
 void main(){
   vec2 iso=isoOf(gl_FragCoord.xy), uv=gl_FragCoord.xy/uRes, su=vec2(uv.x,1.-uv.y);
   float z=0.; vec4 c; vec2 p; float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  if(STYLE>=0){ float hi=1.02; const float ST=1.054/float(MARCH); for(int i=0;i<MARCH;i++){ float zz=1.02-float(i)*ST; if(zz<0.) zz=0.; p=at(iso,zz); if(tall(cell(p))>=zz){ z=zz; break; } hi=zz; z=0.; } if(z>0.){ float a=z,b=hi; for(int i=0;i<5;i++){ float m=(a+b)*.5; if(tall(cell(at(iso,m)))>=m) a=m; else b=m; } z=a; } }
+  // from the height of the walls down to the floor the view passes only three or four tiles: look at those, one after the other
+  if(STYLE>=0){ const float K=PX/32.; vec2 p0=at(iso,0.); float hi=1.001; for(int i=0;i<6;i++){ vec2 q=floor(p0+(hi-.0004)*K); vec2 b=(q-p0)/K; float lo=max(0.,max(b.x,b.y)),H=tall(cell(q+.5)); if(H>0.&&H>=lo){ z=min(max(H-.0004,(lo+H)*.5),hi-.0004); break; } hi=lo; if(hi<=0.) break; } }
   p=at(iso,z); c=cell(p); float H=tall(c); if(uWn>0&&H<.01) p=at(iso,quake(p)); vec3 n=vec3(0,0,1), alb; float rough=.85, wet=0., kind=0., shine=1.;
   vec4 mk=texture(tMarks,su); float seen=smoothstep(.25,.95,texture(tMap,p/uMapS).a);
   vec3 pos=vec3(p,z), own=vec3(0); bool top=H>.01&&z>H-.035; vec2 id;
-  if(H<.01){ // the floor
+  if(H<.01&&c.r<.1&&seen<=0.){} // the dark beyond: nobody will ever see it
+  else if(H<.01){ // the floor
     const float e=.018; float h0=0.,hx=0.,hy=0.; vec2 px=p+vec2(e,0),py=p+vec2(0,e); for(int i=0;i<3;i++){ vec2 q=i==0?p:i==1?px:py; float v=STYLE>=0?stoneH(q):landH(q); if(i==0) h0=v; else if(i==1) hx=v; else hy=v; }
     float qx=0.,qy=0.; if(uWn>0){ float q0=quake(p); qx=quake(px)-q0; qy=quake(py)-q0; } n=normalize(vec3(-(hx-h0+qx*1.6)/e*.8,-(hy-h0+qy*1.6)/e*.8,1.));
     if(STYLE>=0){
@@ -133,15 +135,23 @@ export const MASK = HEAD + `
 uniform sampler2D tStand; uniform float uBody; out vec4 o;
 void main(){ vec2 uv=gl_FragCoord.xy/uRes, su=vec2(uv.x,1.-uv.y), d=.25/uRes; vec4 s=vec4(0),b=vec4(0); for(int i=0;i<4;i++){ vec4 t=texture(tStand,su+vec2(i%2==0?-d.x:d.x,i<2?-d.y:d.y)); vec3 r=t.rgb/max(t.a,.05); float m=t.a*smoothstep(.1,.19,max(r.r,max(r.g,r.b))); s+=vec4(lin(r)*m,m); b+=vec4(smoothstep(.4,.8,t.a),m,0,0); } o=(uBody>.5?b:s)*.25; }`;
 export const BLUR = `precision highp float; uniform sampler2D tA; uniform vec2 uPx; uniform vec2 uDirB; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy*uPx; vec4 s=vec4(0); float w=0.; for(int i=-5;i<=5;i++){ float k=exp(-float(i*i)*.1); s+=texture(tA,u+uDirB*uPx*float(i))*k; w+=k; } o=s/w; }`;
+/** Where there is anything to mirror, roughly, one dot for eight by eight: does a figure or thing stand here, is there a wall, and from which height to which. NEAR counts, WIDE then looks as far around as five steps of a mirrored ray can reach. */
+export const NEAR = `precision highp float; precision highp int; uniform sampler2D tStand,tNor; out vec4 o;
+void main(){ ivec2 c=ivec2(gl_FragCoord.xy)*8,n=textureSize(tNor,0)-1,t=textureSize(tStand,0)-1; vec4 r=vec4(0.,0.,9.,-9.); for(int y=0;y<8;y+=1) for(int x=0;x<8;x+=1){ ivec2 q=min(c+ivec2(x,y),n); r.r=max(r.r,texelFetch(tStand,ivec2(min(q.x,t.x),clamp(t.y-q.y,0,t.y)),0).a); vec2 w=texelFetch(tNor,q,0).zw; r.g=max(r.g,w.x); r.b=min(r.b,w.y); r.a=max(r.a,w.y); } o=r; }`;
+export const WIDE = `precision highp float; precision highp int; uniform sampler2D tA; uniform vec3 uView; out vec4 o;
+void main(){ ivec2 c=ivec2(gl_FragCoord.xy),n=textureSize(tA,0)-1,k=ivec2(ceil((vec2(3.4,6.8)*uView.z+2.)/8.)); vec4 r=vec4(0.,0.,9.,-9.); for(int y=-k.y;y<=k.y;y++) for(int x=-k.x;x<=k.x;x++){ vec4 e=texelFetch(tA,clamp(c+ivec2(x,y),ivec2(0),n),0); r=vec4(max(r.rg,e.rg),min(r.b,e.b),max(r.a,e.a)); } o=r; }`;
 /** Puddles and wet stone mirror what stands behind them. */
 export const REF = HEAD + `
-uniform sampler2D tLit,tNor,tStand,tBase,tGlow; out vec4 o; uniform float uSolid; uniform vec3 uAmb,uGlow;
+uniform sampler2D tLit,tNor,tStand,tBase,tGlow,tNear; out vec4 o; uniform float uSolid; uniform vec3 uAmb,uGlow;
 void main(){ vec2 uv=gl_FragCoord.xy/uRes, su=vec2(uv.x,1.-uv.y); vec4 a=texture(tLit,uv), n=texture(tNor,uv); vec3 col=a.rgb;
 #if MIRROR
   if(n.z<.5&&a.a>.08){ vec2 iso=isoOf(gl_FragCoord.xy); vec2 bend=vec2(n.x-n.y,(n.x+n.y))*vec2(26.,12.)*(1.05-a.a*.5); vec3 r=vec3(0); float hit=0.;
-    for(int i=1;i<MIRROR;i++){ float s=float(i)*2.6; vec2 q=iso+bend*(s/60.)-vec2(0,s); vec2 f=vec2(q.x*uView.z+uView.x,uRes.y-(q.y*uView.z+uView.y)); vec2 w=f/uRes; if(w.y>1.||w.x<0.||w.x>1.) break; vec2 wu=vec2(w.x,1.-w.y);
-      vec4 st=texture(tStand,wu); if(st.a>.6){ vec4 b=texture(tBase,wu); float by=footOf(b,iso.y); if(b.a>.5&&abs(by-(iso.y-s*.5))<3.2){ r=texture(tLit,w).rgb; hit=1.; break; } }
-      if(uSolid<.5){ float z=s*.5/PX; vec4 m=texture(tNor,w); if(m.z>.5&&m.z<1.5&&abs(m.w-z)<.07){ r=texture(tLit,w).rgb; hit=1.; break; } } }
+    ivec2 nm=textureSize(tNear,0)-1;
+    // five steps at a time: only where the rough picture says that there is something to mirror are they really taken
+    for(int j=1;j<MIRROR&&hit<.5;j+=5){ { float s=float(j+2)*2.6,z=s*.5/PX; vec2 q=iso+bend*(s/60.)-vec2(0,s); vec2 f=vec2(q.x*uView.z+uView.x,uRes.y-(q.y*uView.z+uView.y)); vec4 e=texelFetch(tNear,clamp(ivec2(floor(f/8.)),ivec2(0),nm),0); if(e.r<=.6&&(uSolid>.5||e.g<.5||z+.15<e.b||z-.15>e.a)) continue; }
+    for(int i=j;i<min(j+5,MIRROR);i++){ float s=float(i)*2.6; vec2 q=iso+bend*(s/60.)-vec2(0,s); vec2 f=vec2(q.x*uView.z+uView.x,uRes.y-(q.y*uView.z+uView.y)); vec2 w=f/uRes; if(w.y>1.||w.x<0.||w.x>1.) break; vec2 wu=vec2(w.x,1.-w.y);
+      vec4 st=textureLod(tStand,wu,0.); if(st.a>.6){ vec4 b=textureLod(tBase,wu,0.); float by=footOf(b,iso.y); if(b.a>.5&&abs(by-(iso.y-s*.5))<3.2){ r=textureLod(tLit,w,0.).rgb; hit=1.; break; } }
+      if(uSolid<.5){ float z=s*.5/PX; vec4 m=textureLod(tNor,w,0.); if(m.z>.5&&m.z<1.5&&abs(m.w-z)<.07){ r=textureLod(tLit,w,0.).rgb; hit=1.; break; } } } }
     float fr=mix(.12,.62,a.a*a.a); if(hit<.5) r=uAmb*.07*(uSolid+.2); col=mix(col,col*.75+r*1.15,fr*step(.5,hit))+r*fr*(1.-hit); }
 #endif
   vec4 g=texture(tGlow,su); if(n.z>1.5) g*=uGlow.x; vec3 gl=lin(g.rgb)*uGlow.y; float gm=max(gl.r,max(gl.g,gl.b)); gl*=1./(1.+gm*.35); col=col*(1.-g.a*.45)+gl; o=vec4(col,1); }`;

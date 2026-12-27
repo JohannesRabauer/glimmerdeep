@@ -45,11 +45,13 @@ function star(c, x, y, r, fill, stroke = INK, n = 4, rot = 0) {
   if (stroke) { c.strokeStyle = stroke; c.lineWidth = 1.5; c.stroke(); }
 }
 /** Soft additive glow. */
+let glows = null; // while a figure is painted on a sheet of its own: the lights it carries
 /** While the painter (look.js) is at work, figures are drawn on a layer of their own. Rings on the ground, light and writing do not belong to the figure, so they go to other layers. */
 export const stage = { on: null };
 const via = (c, to) => { if (!stage.on || c !== stage.on.stand) return c; const d = stage.on[to], t = c.getTransform(), k = to === 'top' ? 1 / stage.on.k : 1; d.setTransform(t.a * k, t.b * k, t.c * k, t.d * k, t.e * k, t.f * k); d.globalAlpha = to === 'top' ? 1 : c.globalAlpha; d.globalCompositeOperation = 'source-over'; return d; };
 export const under = (c) => via(c, 'marks'), over = (c) => via(c, 'top'), lit = (c) => via(c, 'glow');
 function glow(c, x, y, r, col, a = 0.5) {
+  if (glows && c === stage.on.stand) { glows.push([c.getTransform(), x, y, r, col, a, c.globalAlpha]); return; }
   c = lit(c); if (stage.on && stage.on.hear && c === stage.on.glow) stage.on.hear(c, x, y, r, col, a);
   const g = c.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
@@ -436,8 +438,28 @@ const SHAPES = {
 };
 Object.assign(SHAPES, beasts({ E, P, RR, glow, flame, bolt, shade, rgba, teeth, INK, BONE, WOOD }));
 /** Guardians are drawn with more detail on a larger sheet; this brings them back to a size that leaves the hero visible. */
-const TOWER = { ratmother: 0.84, knoll: 0.8, brack: 0.82, corvin: 0.82, king: 0.8 };
+const TOWER = { ratmother: 0.84, knoll: 0.8, brack: 0.82, corvin: 0.82, king: 0.8 }; export const towerOf = (shape) => TOWER[shape] || 1;
 /** Draws an enemy, boss or npc. o: {scale, face} */
+/** Painting a figure takes some sixty outlines, and there may be fifty figures. So each one is kept as a picture: it is moved in every frame, but painted anew only every so often (ms).
+ *  who: the one it belongs to, or a name that several share who look and move alike. s: its size. Its lights are not in the picture, they go where all light goes. */
+const sheets = new Map(), spare = []; let sweepT = 0;
+const FIGURE = [48, 88, 96, 112]; // room to the left, above, in all, in all
+/** How often things in the open are painted anew; a tree or a stall never changes. */
+export const KEEP = { tree: 1e9, stall: 1e9, board: 500, cart: 500, rock: 1e9, pond: 60, well: 40, way: 26, npc: 40, lantern: 26 }, THING = [96, 150, 192, 200];
+export function kept(c, who, s, limit, paint, [LEFT, UP, WIDE, TALL] = FIGURE) {
+  if (!stage.on || glows) return paint(c); const now = performance.now(), m = c.getTransform(), k = Math.min(8, Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)) * s); let q = sheets.get(who);
+  if (now - sweepT > 2000) { sweepT = now; for (const [w, v] of sheets) if (now - v.used > 2000) { sheets.delete(w); if (spare.length < 30) spare.push(v); } }
+  if (!q) { q = spare.pop() || { c: document.createElement('canvas').getContext('2d') }; q.at = -1; sheets.set(who, q); } q.used = now;
+  const cv = q.c.canvas, off = !(k < q.k * 1.04 && k > q.k * 0.72);
+  if (q.at < 0 || off || now - q.at > limit) {
+    // not all of them in the same frame
+    q.at = q.at < 0 ? now - Math.random() * Math.min(limit, 60) : now; if (off) q.k = k; q.s = s; const w = Math.ceil((WIDE * q.k) / 32) * 32, h = Math.ceil((TALL * q.k) / 32) * 32; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = q.c; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cv.width, cv.height);
+    const z = q.k / s, on = stage.on; g.setTransform(z, 0, 0, z, LEFT * q.k, UP * q.k); q.inv = g.getTransform().inverse(); glows = []; stage.on = { ...on, stand: g, hear: null }; g.save(); try { paint(g); } finally { q.lit = glows; glows = null; stage.on = on; g.restore(); }
+    for (const l of q.lit) l[0] = q.inv.multiply(l[0]);
+  }
+  const z = s / q.k; c.drawImage(cv, -LEFT * s, -UP * s, cv.width * z, cv.height * z);
+  for (const [t, x, y, r, col, a, al] of q.lit) { c.save(); c.scale(s / q.s, s / q.s); c.transform(t.a, t.b, t.c, t.d, t.e, t.f); c.globalAlpha *= al; glow(c, x, y, r, col, a); c.restore(); }
+}
 export function drawCreature(c, shape, col, t, o = {}) {
   const s = (o.scale || 1) * (TOWER[shape] || 1);
   c.save(); c.scale(s * (o.face || 1), s);
